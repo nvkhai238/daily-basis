@@ -1,8 +1,9 @@
-# Daily Basis — System Architecture & Infrastructure (ADR v2.0)
+# Daily Basis — System Architecture & Infrastructure (ADR v3.0 — Rust BE + Next.js FE)
 
 > **Status:** Approved for Full-Featured Personal Life OS  
-> **Infrastructure:** Docker + Docker Compose + PostgreSQL 16  
-> **Target Implementer:** Codex / Engineering Team
+> **Backend:** Rust (Axum 0.8 + Tokio + SQLx 0.8 + PostgreSQL 16)  
+> **Frontend:** Next.js 15+ (App Router) + TypeScript + Tailwind CSS + Zustand  
+> **Infrastructure:** Docker + Docker Compose
 
 ---
 
@@ -10,17 +11,15 @@
 
 | Layer | Technology | Rationale |
 |---|---|---|
-| **Full-Stack Framework** | **Next.js 15+ (App Router, `output: 'standalone'`)** | Single cohesive TypeScript codebase for SSR, REST API Route Handlers, Server Actions, and persistent client layout (`AppShell`). `standalone` output produces a tiny, fast Docker image. |
-| **Language** | **TypeScript (`strict: true`)** | End-to-end type safety across Drizzle PostgreSQL schema, Zod validators, API contracts, and React UI. |
-| **Database** | **PostgreSQL 16 (`postgres:16-alpine` via Docker)** | Production-grade relational DB supporting `UUID`, `JSONB`, `ENUM`, composite indexes, ACID transactions (essential for wallet balance updates!), and native **Full-Text Search (`tsvector` + `GIN`)** for Study Notes. |
-| **ORM & Migrations** | **Drizzle ORM (`drizzle-orm/node-postgres` + `pg`)** | Type-safe SQL-first ORM with clean PostgreSQL support, fast migrations (`drizzle-kit`), and transaction support (`db.transaction(...)`). |
-| **Containerization** | **Docker + Docker Compose** | Reproducible one-command local dev and self-hosted production deployment (`docker compose up -d`). Zero "works on my machine" issues. |
-| **Authentication** | **Auth.js v5 (`next-auth@beta`)** | Industry-standard Next.js session management (JWT/Database sessions), Credentials (email + bcrypt/bcryptjs) + optional Google OAuth. |
-| **Styling & Charts** | **Tailwind CSS + Recharts** | 1:1 token mapping from Stitch (`Calm Teal & Cushion`), Light/Dark CSS variables, and clean accessible charts for Finance & Study analytics. |
-| **Global Client State** | **Zustand** | Drift-free Pomodoro timer, Focus Mode, YouTube IFrame Player & Ambient Audio Mixer persisting across all route transitions. |
-| **Validation** | **Zod** | Shared validation schemas for all API inputs and forms. |
-| **AI Assistant** | **Vercel AI SDK (`ai` + `@ai-sdk/google`)** | Gemini Flash (`gemini-2.5-flash`) with structured tool calling + deterministic Vietnamese fallback backed by live PostgreSQL data. |
-| **Testing** | **Vitest** | Unit & integration tests for Lunar Calendar math, SM-2 flashcard scheduling, finance calculations, Zod validators, and API logic. |
+| **Backend Framework** | **Rust + Axum 0.8 + Tokio** | Blazing-fast, memory-safe, strongly typed async REST API. Ergonomic extractors (`State`, `Json`, `Query`, custom `AuthUser`), `tower-http` middleware (CORS, tracing, compression), and tiny Docker runtime footprint. |
+| **Database & Driver** | **PostgreSQL 16 + SQLx 0.8 (`postgres`, `migrate`)** | Production-grade relational DB with ACID transactions (`pool.begin().await?` for wallet/savings consistency), `UUID`, `BIGINT` (VND), `JSONB`, and native Full-Text Search. Uses runtime `sqlx::query_as` so offline builds & Docker builds work cleanly without a live DB at compile time. |
+| **Authentication** | **Argon2 (`argon2`) + JWT (`jsonwebtoken`)** | Password hashing with Argon2id; signed JWT stored in `HttpOnly; SameSite=Lax` cookie (`daily_basis_token`) AND accepted via `Authorization: Bearer <token>`. |
+| **Domain Engines (Rust)** | **`backend/src/domain/lunar.rs` & `sm2.rs`** | Pure Rust Vietnamese Lunar Calendar (Ho Ngoc Duc UTC+7, Can Chi, Hoàng Đạo, 24 Tiết khí) and SM-2 Spaced Repetition — zero external API dependency, microsecond latency, unit-tested via `cargo test`. |
+| **AI Assistant (Rust)** | **`reqwest` → Gemini REST API + Local Fallback** | Rust service gathers live PostgreSQL context, calls Gemini Flash (`gemini-2.5-flash`) with structured tool execution (`create_expense`, `create_task`, `check_habit`, `create_flashcard`, `play_music`), and falls back seamlessly to a grounded local Vietnamese responder when `GEMINI_API_KEY` is unset. |
+| **Frontend Framework** | **Next.js 15+ (App Router, `standalone`) + TypeScript (`strict`)** | Pure UI layer with persistent `AppShell` (keeps Pomodoro & YouTube/Ambient audio alive across routes), `next/font/google` (`Fraunces`, `Geologica`, `Azeret Mono`), and `rewrites()` proxying `/api/*` → Rust backend (`http://backend:8080/api/*`). |
+| **Styling & Charts** | **Tailwind CSS + Recharts** | 1:1 Stitch **Calm Teal & Cushion** token mapping (Light & Dark CSS variables) + clean financial/study analytics charts. |
+| **Client Runtime State** | **Zustand** | Drift-free Pomodoro countdown (`targetEndTime`), Focus Mode, YouTube IFrame Player & Web Audio Ambient Mixer. |
+| **Containerization** | **Docker + Docker Compose** | Reproducible 3-service stack (`db` PostgreSQL 16 + `backend` Rust Axum + `frontend` Next.js standalone) + optional `adminer` profile. |
 
 ---
 
@@ -28,166 +27,155 @@
 
 ```mermaid
 flowchart TB
-  subgraph Docker["Docker Compose Network (daily-basis-net)"]
-    subgraph AppContainer["Container: app (Next.js 15 Standalone · Port 3000)"]
-      subgraph Client["Client Runtime (Browser)"]
-        Shell["Persistent AppShell (TopNav, Mobile BottomNav, MiniStatusBar, QuickExpenseModal)"]
-        Players["GlobalRuntimeController (Pomodoro + YouTube IFrame + Web Audio Ambient)"]
-        Zustand["Zustand Stores (usePomodoroStore, useMusicStore)"]
-        Routes["App Routes: / | /expenses | /calendar | /study | /assistant | /settings"]
-      end
+  subgraph Browser["Client Browser"]
+    Shell["Next.js Persistent AppShell (TopNav, Mobile BottomNav, MiniStatusBar, QuickExpenseModal)"]
+    Players["GlobalRuntimeController (Pomodoro + YouTube IFrame + Web Audio Ambient)"]
+    Zustand["Zustand Stores (usePomodoroStore, useMusicStore)"]
+    Pages["Pages: / | /expenses | /calendar | /study | /assistant | /settings | /auth/*"]
+  end
 
-      subgraph Server["Next.js Server (Route Handlers & Services)"]
-        Auth["Auth.js v5 Middleware & Session Guard"]
-        API["REST API Layer (/api/*)"]
-        Services["Domain Services: Finance(TX), LunarEngine, SM2Flashcards, HabitStreaks, AIAgent"]
-        ORM["Drizzle ORM (node-postgres pool)"]
-      end
+  subgraph Docker["Docker Compose Network (daily-basis-net)"]
+    subgraph FE["Container: frontend (Next.js 15 Standalone · Port 3000)"]
+      Proxy["Next.js App Router + /api/* Rewrite Proxy"]
     end
 
-    subgraph DBContainer["Container: db (PostgreSQL 16 Alpine · Port 5432)"]
-      PG[("PostgreSQL 16 + pgdata volume\n(ACID TX, JSONB, GIN Full-Text Search)")]
+    subgraph BE["Container: backend (Rust Axum · Port 8080)"]
+      Router["Axum Router (/api/health, /api/auth/*, /api/*)"]
+      AuthExt["AuthUser JWT Extractor + Argon2"]
+      Handlers["Route Handlers & Services"]
+      Domain["Pure Rust Engines: Lunar Almanac + SM-2 + Finance ACID TX + AI Agent"]
+      Pool["SQLx PgPool + Auto Migrations"]
+    end
+
+    subgraph DB["Container: db (PostgreSQL 16 Alpine · Port 5432)"]
+      PG[("PostgreSQL 16 + pgdata volume")]
     end
   end
 
   subgraph External["External Services (Optional)"]
-    Gemini["Google Gemini API (GEMINI_API_KEY)"]
+    Gemini["Google Gemini REST API (GEMINI_API_KEY)"]
     YT["YouTube IFrame Player API"]
   end
 
-  Routes <--> Zustand
+  Pages <--> Zustand
   Shell <--> Zustand
   Players <--> Zustand
   Players <--> YT
-  Routes <--> Auth
-  Auth --> API
-  API --> Services
-  Services --> ORM
-  ORM <--> PG
-  Services -.-> Gemini
+  Browser <--> Proxy
+  Proxy <--> Router
+  Router --> AuthExt --> Handlers --> Domain --> Pool <--> PG
+  Domain -.-> Gemini
 ```
 
 ---
 
-## 3. Docker & Deployment Architecture
-
-### 3.1 `docker-compose.yml` Services
-1. **`db` (`postgres:16-alpine`)**
-   - Environment: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` (defaults: `dailybasis` / `dailybasis` / `dailybasis`).
-   - Named volume: `daily_basis_pgdata:/var/lib/postgresql/data` so data survives container rebuilds.
-   - Healthcheck: `pg_isready -U ${POSTGRES_USER:-dailybasis} -d ${POSTGRES_DB:-dailybasis}` every 5s.
-   - Exposes `5432:5432` for local dev (`npm run dev` on host can connect directly to Dockerized PostgreSQL).
-2. **`app` (Multi-stage `Dockerfile`)**
-   - Builds Next.js with `output: 'standalone'`.
-   - `depends_on: db: { condition: service_healthy }`.
-   - Runs Drizzle migrations (`drizzle-kit push` or `migrate`) safely on startup or via dedicated entrypoint script, then starts `node server.js` on port `3000`.
-3. **`adminer` (optional, `profiles: ["tools"]`)**
-   - Lightweight DB web viewer on port `8080` (`docker compose --profile tools up -d`).
-
-### 3.2 Two Developer Workflows
-- **Fast Local Dev (Recommended while coding):**
-  1. `docker compose up -d db` (starts PostgreSQL 16 in seconds)
-  2. `npm run db:push && npm run db:seed`
-  3. `npm run dev` (hot-reload Next.js connected to Docker Postgres)
-- **Full Containerized Run (Staging / Self-Host):**
-  1. `docker compose up --build -d` (runs both PostgreSQL + production Next.js app)
-
----
-
-## 4. Directory & Module Structure
+## 3. Monorepo Directory Structure
 
 ```text
 daily-basis/
 ├── AGENTS.md
 ├── README.md
-├── Dockerfile                       # Multi-stage Next.js standalone production image
-├── docker-compose.yml               # PostgreSQL 16 + Next.js app + optional Adminer
-├── .dockerignore
+├── docker-compose.yml               # db (Postgres 16) + backend (Rust) + frontend (Next.js) + adminer
 ├── .env.example
-├── drizzle.config.ts                # PostgreSQL dialect config
-├── next.config.ts                   # output: 'standalone'
-├── tailwind.config.ts
 ├── docs/
 ├── stitch_tr_l_i_s_ng_s/            # Visual references (read-only)
-└── src/
-    ├── auth.ts                      # Auth.js v5 config (Credentials + optional Google)
-    ├── middleware.ts                # Protect app routes, redirect unauthenticated to /auth/login
-    ├── app/
-    │   ├── layout.tsx               # Fonts, Theme, SessionProvider, Persistent AppShell
-    │   ├── globals.css
-    │   ├── page.tsx                 # / (Hôm nay)
-    │   ├── auth/
-    │   │   ├── login/page.tsx
-    │   │   └── register/page.tsx
-    │   ├── expenses/page.tsx        # /expenses (Tài chính: Giao dịch, Ví, Định kỳ, Tiết kiệm, Phân tích)
-    │   ├── calendar/page.tsx        # /calendar (Lịch Âm-Dương, Sự kiện Âm lịch, Lịch trình, Thói quen)
-    │   ├── study/page.tsx           # /study (Pomodoro, Sổ tay FTS, Flashcards SM-2, Môn học)
-    │   ├── assistant/page.tsx       # /assistant (Trợ lý AI, Weekly Review, YouTube & Ambient Mixer)
-    │   ├── settings/page.tsx        # /settings (Hồ sơ, Ngân sách, Pomodoro, Export/Import)
-    │   └── api/
-    │       ├── auth/[...nextauth]/route.ts
-    │       ├── auth/register/route.ts
-    │       ├── health/route.ts      # DB connectivity healthcheck for Docker
-    │       ├── today/route.ts
-    │       ├── tasks/               # CRUD + recurring
-    │       ├── habits/              # CRUD + daily check-in logs + streak stats
-    │       ├── wellness/            # Daily mood, energy, water, sleep check-in
-    │       ├── wallets/             # CRUD wallets + transfers
-    │       ├── expenses/            # Transactions (income/expense) + monthly analytics
-    │       ├── budgets/             # Monthly & category budgets
-    │       ├── recurring/           # Recurring bills/income + "record this period"
-    │       ├── savings/             # Savings goals + contribute
-    │       ├── lunar/               # Solar<->Lunar, Auspicious, 24 Tiết khí + Lunar Events CRUD
-    │       ├── subjects/            # Study subjects/courses CRUD
-    │       ├── notes/               # Daily notes CRUD + PostgreSQL full-text search
-    │       ├── flashcards/          # Decks, cards CRUD + SM-2 review endpoint
-    │       ├── pomodoro/            # Session logging, stats + micro-goals
-    │       ├── music/               # Saved personal YouTube playlists CRUD
-    │       ├── assistant/           # Chat (tool-calling + fallback), history, weekly review
-    │       └── export/route.ts      # JSON full backup / CSV monthly expenses
-    ├── components/
-    │   ├── layout/                  # AppShell, QuickExpenseModal, MiniStatusBar, ThemeToggle
-    │   ├── ui/                      # Card, Button, Chip, Input, ProgressBar, Tabs, Modal, Icon
-    │   ├── hub/                     # Hôm nay widgets
-    │   ├── expenses/                # Finance sub-views & Recharts analytics
-    │   ├── calendar/                # LunarSolarGrid, AuspiciousInspector, LunarEvents, HabitTracker
-    │   ├── study/                   # DeepPomodoro, StudyNotebook, FlashcardReviewer, StudyAnalytics
-    │   ├── assistant/               # AssistantChat, WeeklyReviewCard, YouTubePlayer, AmbientMixer
-    │   └── settings/                # Profile, Preferences, DataExport
-    ├── stores/
-    │   ├── usePomodoroStore.ts
-    │   └── useMusicStore.ts         # YouTube + Web Audio ambient layers
-    ├── lib/
-    │   ├── db/
-    │   │   ├── index.ts             # pg.Pool + Drizzle singleton
-    │   │   ├── schema.ts            # Full PostgreSQL schema (pg-core)
-    │   │   └── seed.ts              # Idempotent seed for Demo user "Minh"
-    │   ├── auth-helpers.ts          # requireUserId() for API routes
-    │   ├── lunar/                   # Pure TS Vietnamese Lunar + Auspicious + Tiết khí engine
-    │   ├── study/sm2.ts             # Spaced-repetition SM-2 scheduling algorithm
-    │   ├── finance/analytics.ts     # Balance calculations, monthly rollups, CSV builder
-    │   ├── assistant/               # Context builder, AI tools, Weekly review, Fallback
-    │   ├── format.ts                # formatVND, dates (Asia/Ho_Chi_Minh), timer formatting
-    │   └── validators.ts            # Zod schemas
-    └── types/domain.ts
+├── backend/                         # Rust (Axum + Tokio + SQLx)
+│   ├── Cargo.toml
+│   ├── Dockerfile                   # Multi-stage rust:1.85-slim -> debian:bookworm-slim
+│   ├── .dockerignore
+│   ├── migrations/                  # SQLx ordered SQL migrations (0001_init.sql, ...)
+│   └── src/
+│       ├── main.rs                  # Server bootstrap, PgPool, auto-migrate, Axum router
+│       ├── lib.rs                   # Exported modules for integration/unit tests
+│       ├── bin/
+│       │   └── seed.rs              # Idempotent Demo seed (minh@dailybasis.vn / dailybasis123)
+│       ├── config.rs                # Env config (DATABASE_URL, JWT_SECRET, PORT, GEMINI_API_KEY)
+│       ├── error.rs                 # AppError -> structured JSON HTTP responses
+│       ├── state.rs                 # AppState { db: PgPool, config: AppConfig, http: reqwest::Client }
+│       ├── auth/
+│       │   ├── mod.rs               # Password hashing (Argon2), JWT sign/verify
+│       │   └── extractor.rs         # AuthUser Axum FromRequestParts extractor
+│       ├── domain/
+│       │   ├── mod.rs
+│       │   ├── lunar.rs             # Vietnamese Solar<->Lunar, Can Chi, Hoàng Đạo, 24 Tiết khí
+│       │   └── sm2.rs               # Spaced Repetition SM-2 algorithm
+│       ├── models/                  # Serde + SQLx FromRow structs per domain
+│       ├── routes/                  # Axum route modules:
+│       │   ├── mod.rs
+│       │   ├── health.rs
+│       │   ├── auth.rs              # register, login, logout, me
+│       │   ├── today.rs             # Aggregated /api/today
+│       │   ├── tasks.rs
+│       │   ├── habits.rs
+│       │   ├── wellness.rs
+│       │   ├── finance.rs           # wallets, transactions (ACID), budgets, recurring, savings
+│       │   ├── lunar.rs             # lunar info + lunar_events CRUD
+│       │   ├── study.rs             # subjects, notes (FTS), flashcards (SM-2), pomodoro, micro-goals
+│       │   ├── assistant.rs         # chat, history, weekly-review
+│       │   ├── music.rs             # saved playlists CRUD
+│       │   └── settings.rs          # user settings + JSON/CSV export
+│       └── services/
+│           └── assistant.rs         # Context snapshot, Gemini REST tool-calling, Vietnamese fallback
+└── frontend/                        # Next.js 15+ (App Router + TypeScript + Tailwind)
+    ├── package.json
+    ├── Dockerfile                   # Multi-stage node:22-alpine standalone
+    ├── .dockerignore
+    ├── next.config.ts               # output: 'standalone' + rewrites /api/* -> Rust backend
+    ├── tailwind.config.ts
+    ├── tsconfig.json
+    └── src/
+        ├── app/
+        │   ├── layout.tsx           # Fonts, Theme, AuthProvider, Persistent AppShell
+        │   ├── globals.css          # Calm Teal & Cushion Light/Dark CSS variables
+        │   ├── page.tsx             # / (Hôm nay)
+        │   ├── auth/login/page.tsx
+        │   ├── auth/register/page.tsx
+        │   ├── expenses/page.tsx    # /expenses (Tài chính Suite)
+        │   ├── calendar/page.tsx    # /calendar (Lịch, Âm lịch & Thói quen)
+        │   ├── study/page.tsx       # /study (Góc học tập OS)
+        │   ├── assistant/page.tsx   # /assistant (Trợ lý AI & Nhạc)
+        │   └── settings/page.tsx    # /settings (Cài đặt & Export)
+        ├── components/
+        │   ├── layout/              # AppShell, QuickExpenseModal, MiniStatusBar, ThemeToggle
+        │   ├── ui/                  # Card, Button, Chip, Input, Select, ProgressBar, Tabs, Modal, Icon
+        │   ├── hub/
+        │   ├── expenses/
+        │   ├── calendar/
+        │   ├── study/
+        │   ├── assistant/
+        │   └── settings/
+        ├── stores/
+        │   ├── usePomodoroStore.ts
+        │   └── useMusicStore.ts
+        ├── lib/
+        │   ├── api.ts               # Typed fetch wrapper for /api/* (handles 401 redirect + JSON errors)
+        │   └── format.ts            # formatVND, formatVietnameseDate, formatTimer, getTodayISODate
+        └── types/domain.ts          # TypeScript interfaces matching Rust Serde JSON payloads
 ```
 
 ---
 
-## 5. Key Engineering Mechanics
+## 4. Developer & Deployment Workflows
 
-### 5.1 ACID Transactions for Finance
-Whenever a user adds, edits, or deletes a transaction (`income` / `expense`) or contributes to a **Savings Goal**, the API handler MUST execute inside `await db.transaction(async (tx) => { ... })` so the transaction row and the corresponding `wallets.balance` update atomically.
+### Fast Local Dev
+```bash
+# 1. Start PostgreSQL 16 in Docker
+docker compose up -d db
 
-### 5.2 PostgreSQL Full-Text Search for Study Notes
-- `study_notes` uses PostgreSQL `ILIKE` / `to_tsvector('simple', title || ' ' || content)` with a GIN index so searching across hundreds of Vietnamese study notes and `#tags` stays sub-10ms.
+# 2. Run Rust Backend (auto-runs SQLx migrations) + Seed
+cd backend
+cargo run --bin seed
+cargo run
 
-### 5.3 Persistent Global Runtime (Pomodoro + Audio)
-- `usePomodoroStore` tracks `targetEndTime` (epoch ms) to avoid browser background-tab timer throttling drift.
-- `GlobalYouTubeMount` + `AmbientAudioEngine` live inside `AppShell` (`src/app/layout.tsx`) so music and ambient sounds play seamlessly across all routes.
+# 3. Run Next.js Frontend (proxies /api/* -> http://localhost:8080/api/*)
+cd frontend
+npm install && npm run dev
+```
 
-### 5.4 Security & Multi-User Isolation
-- Every single query in `/api/*` MUST filter by `eq(table.userId, userId)` where `userId` comes strictly from the verified Auth.js session (`requireUserId()`).
-- Passwords hashed with `bcryptjs` (cost factor 12).
-- Never trust `userId` from request body or query params.
-- `GEMINI_API_KEY`, `AUTH_SECRET`, and `DATABASE_URL` remain strictly server-side.
+### Full Containerized Production Run
+```bash
+docker compose up --build -d
+# Frontend: http://localhost:3000
+# Rust Backend: http://localhost:8080/api/health
+# Optional Adminer: docker compose --profile tools up -d (http://localhost:8081)
+```
