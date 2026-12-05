@@ -1,0 +1,431 @@
+<!DOCTYPE html><html lang="vi"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>daily basis — Góc học tập</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#C87D32',
+        'success': '#1B6E4A',
+        'warning': '#A66000',
+        'light-primary': '#005454',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0F6E6E',
+        'light-on-primary-container': '#9EEDEC',
+        'light-secondary': '#8E4E00',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FDA95A',
+        'light-on-secondary-container': '#723E00',
+        'light-tertiary': '#743C1D',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#915332',
+        'light-on-tertiary-container': '#FFD8C6',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7FAFA',
+        'light-on-background': '#181C1D',
+        'light-surface': '#F7FAFA',
+        'light-surface-dim': '#D7DBDB',
+        'light-surface-bright': '#F7FAFA',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F1F4F4',
+        'light-surface-container': '#EBEEEE',
+        'light-surface-container-high': '#E6E9E9',
+        'light-surface-container-highest': '#E0E3E3',
+        'light-on-surface': '#181C1D',
+        'light-surface-variant': '#DAE5E4',
+        'light-on-surface-variant': '#3E4948',
+        'light-outline': '#6E7979',
+        'light-outline-variant': '#BEC9C8',
+        'light-inverse-surface': '#2D3131',
+        'light-inverse-on-surface': '#EEF1F1',
+        'light-inverse-primary': '#85D4D3',
+        'dark-primary': '#85D4D3',
+        'dark-on-primary': '#003737',
+        'dark-primary-container': '#0F6E6E',
+        'dark-on-primary-container': '#9EEDEC',
+        'dark-secondary': '#FFB778',
+        'dark-on-secondary': '#4C2700',
+        'dark-secondary-container': '#8E4E00',
+        'dark-on-secondary-container': '#FFCFA8',
+        'dark-tertiary': '#FFB692',
+        'dark-on-tertiary': '#532205',
+        'dark-tertiary-container': '#915332',
+        'dark-on-tertiary-container': '#FFD8C6',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#101414',
+        'dark-on-background': '#E0E3E3',
+        'dark-surface': '#101414',
+        'dark-surface-dim': '#101414',
+        'dark-surface-bright': '#363A3A',
+        'dark-surface-container-lowest': '#0B0F0F',
+        'dark-surface-container-low': '#181C1D',
+        'dark-surface-container': '#1C2021',
+        'dark-surface-container-high': '#272B2B',
+        'dark-surface-container-highest': '#313536',
+        'dark-on-surface': '#E0E3E3',
+        'dark-surface-variant': '#3E4948',
+        'dark-on-surface-variant': '#BEC9C8',
+        'dark-outline': '#889392',
+        'dark-outline-variant': '#3E4948',
+        'dark-inverse-surface': '#E0E3E3',
+        'dark-inverse-on-surface': '#2D3131',
+        'dark-inverse-primary': '#03696A',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Fraunces"', 'sans-serif'],
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'title': ['"Geologica"', 'sans-serif'],
+        'body': ['"Geologica"', 'sans-serif'],
+        'label': ['"Geologica"', 'sans-serif'],
+        'mono': ['"Azeret Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'mono-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'mono-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'mono-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@500;600&amp;family=Fraunces:opsz,wght@9..144,500;9..144,600&amp;family=Geologica:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div id="app-shell" class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Compact Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-light-surface border-b border-light-surface-container">
+      <div class="max-w-[1280px] mx-auto px-gutter-xl py-gutter-md flex items-center justify-between gap-gutter-lg">
+        <a href="../daily-hub/DailyHub.html" class="flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-full">
+          <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-primary text-light-on-primary">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">wb_sunny</span>
+          </span>
+          <span class="font-headline text-title-lg text-light-on-surface tracking-tight" data-design-text-token="title-lg">daily basis</span>
+        </a>
+
+        <nav aria-label="Điều hướng chính" class="hidden md:flex items-center gap-gutter-xs bg-light-surface-container-low p-1 rounded-full">
+          <a href="../daily-hub/DailyHub.html" class="px-4 py-2 rounded-full text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg">Hôm nay</span>
+          </a>
+          <a href="../expenses/Expenses.html" class="px-4 py-2 rounded-full text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg">Chi tiêu</span>
+          </a>
+          <a href="../calendar-schedule/CalendarSchedule.html" class="px-4 py-2 rounded-full text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg">Lịch &amp; Thời gian biểu</span>
+          </a>
+          <a href="#study" aria-current="page" class="px-4 py-2 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg">Góc học tập</span>
+          </a>
+          <a href="../assistant-music/AssistantMusic.html" class="px-4 py-2 rounded-full text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg">Trợ lý &amp; Nhạc</span>
+          </a>
+        </nav>
+
+        <div class="flex items-center gap-gutter-sm">
+          <a href="../expenses/Expenses.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 active:scale-[0.98] transition-transform duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+            <span data-design-text-token="label-lg">Ghi chi tiêu</span>
+          </a>
+          <div class="w-10 h-10 rounded-full bg-light-surface-variant text-light-on-surface flex items-center justify-center font-label text-label-lg" aria-label="Tài khoản Minh">
+            <span data-design-text-token="label-lg">M</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-[1280px] w-full mx-auto px-gutter-xl py-gutter-xl flex flex-col gap-gutter-lg">
+
+      <div class="flex flex-wrap items-end justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <h1 class="font-display text-display-lg text-light-on-surface" data-design-text-token="display-lg">Góc học tập</h1>
+          <p class="font-body text-body-lg text-light-on-surface-variant" data-design-text-token="body-lg">Không gian tập trung sâu với Pomodoro và sổ tay ghi chú theo từng ngày học.</p>
+        </div>
+        <span class="px-4 py-2 rounded-full bg-light-surface-container-low font-mono text-mono-sm text-light-primary tabular-nums" data-design-text-token="mono-sm">Hôm nay: 50 phút tập trung · 2/4 phiên</span>
+      </div>
+
+      <!-- 5/7 Split: Pomodoro + Session Tasks on Left; Daily Study Notes on Right -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+        <!-- Left 5 Cols: Deep Focus Pomodoro & Session Checklist -->
+        <div class="lg:col-span-5 flex flex-col gap-gutter-lg">
+
+          <section aria-labelledby="study-pomo-heading" class="rounded-lg bg-light-surface-container-lowest p-gutter-lg shadow-[0_8px_28px_-6px_rgba(15,110,110,0.08)] flex flex-col gap-gutter-md">
+            <header class="flex items-center justify-between">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-title-lg text-light-primary" aria-hidden="true">timer</span>
+                <h2 id="study-pomo-heading" class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">Đồng hồ tập trung</h2>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-light-surface-variant text-light-on-surface font-label text-label-sm" data-design-text-token="label-sm">#IELTS</span>
+            </header>
+
+            <div class="flex items-center gap-gutter-xs" role="group" aria-label="Thời lượng phiên">
+              <button type="button" data-minutes="25" aria-pressed="true" class="study-mode-btn px-3.5 py-1.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-md">
+                <span data-design-text-token="label-md">Tập trung 25p</span>
+              </button>
+              <button type="button" data-minutes="5" aria-pressed="false" class="study-mode-btn px-3.5 py-1.5 rounded-full bg-light-surface-container-low text-light-on-surface-variant hover:bg-light-surface-container font-label text-label-md">
+                <span data-design-text-token="label-md">Nghỉ ngắn 5p</span>
+              </button>
+              <button type="button" data-minutes="15" aria-pressed="false" class="study-mode-btn px-3.5 py-1.5 rounded-full bg-light-surface-container-low text-light-on-surface-variant hover:bg-light-surface-container font-label text-label-md">
+                <span data-design-text-token="label-md">Nghỉ dài 15p</span>
+              </button>
+            </div>
+
+            <div class="rounded-md bg-light-surface-container-low p-gutter-xl flex flex-col items-center gap-gutter-sm text-center">
+              <span id="study-pomo-display" class="font-mono text-mono-lg text-light-primary tabular-nums" data-design-text-token="mono-lg">25:00</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Mục tiêu: Hoàn thành 2 bài đọc Passage 2</span>
+              <div class="w-full h-2 rounded-full bg-light-surface-container overflow-hidden">
+                <div id="study-pomo-bar" class="h-full w-0 bg-light-primary rounded-full"></div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-gutter-sm">
+              <button id="study-pomo-toggle" type="button" class="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container">
+                <span id="study-pomo-icon" class="material-symbols-outlined text-title-md" aria-hidden="true">play_arrow</span>
+                <span id="study-pomo-label" data-design-text-token="label-lg">Bắt đầu 25:00</span>
+              </button>
+              <button id="study-pomo-reset" type="button" aria-label="Đặt lại" class="w-11 h-11 rounded-full bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container inline-flex items-center justify-center">
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">refresh</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- Session Micro-Goals -->
+          <section aria-labelledby="goals-heading" class="rounded-lg bg-light-surface-container-lowest p-gutter-lg shadow-[0_8px_28px_-6px_rgba(15,110,110,0.08)] flex flex-col gap-gutter-md">
+            <h2 id="goals-heading" class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">Mục tiêu trong phiên</h2>
+            <ul class="flex flex-col gap-gutter-xs">
+              <li class="rounded-md bg-light-surface-container-low p-3 flex items-center gap-gutter-sm">
+                <input type="checkbox" checked class="w-5 h-5 rounded-sm border-light-outline-variant text-light-primary focus:ring-light-primary">
+                <span class="font-body text-body-md text-light-on-surface-variant line-through" data-design-text-token="body-md">Skimming ý chính đoạn 1–3</span>
+              </li>
+              <li class="rounded-md bg-light-surface-container-low p-3 flex items-center gap-gutter-sm">
+                <input type="checkbox" class="w-5 h-5 rounded-sm border-light-outline-variant text-light-primary focus:ring-light-primary">
+                <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Gạch chân từ khóa câu hỏi True/False</span>
+              </li>
+              <li class="rounded-md bg-light-surface-container-low p-3 flex items-center gap-gutter-sm">
+                <input type="checkbox" class="w-5 h-5 rounded-sm border-light-outline-variant text-light-primary focus:ring-light-primary">
+                <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Tổng hợp 10 cụm từ mới vào ghi chú</span>
+              </li>
+            </ul>
+          </section>
+
+        </div>
+
+        <!-- Right 7 Cols: Daily Study Notes Notebook -->
+        <section aria-labelledby="notebook-heading" class="lg:col-span-7 rounded-lg bg-light-surface-container-lowest p-gutter-lg shadow-[0_8px_28px_-6px_rgba(15,110,110,0.08)] flex flex-col gap-gutter-md">
+          <header class="flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-lg text-light-primary" aria-hidden="true">menu_book</span>
+              <h2 id="notebook-heading" class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">Sổ tay học tập theo ngày</h2>
+            </div>
+            <div class="flex items-center gap-gutter-xs">
+              <span class="px-3 py-1 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm" data-design-text-token="label-sm">05/12/2026</span>
+              <span class="px-3 py-1 rounded-full bg-light-surface-variant text-light-on-surface font-label text-label-sm" data-design-text-token="label-sm">#IELTS</span>
+            </div>
+          </header>
+
+          <!-- Note Title & Editor -->
+          <input id="study-note-title" type="text" value="IELTS Reading — Chiến lược xử lý True / False / Not Given" aria-label="Tiêu đề ghi chú" class="w-full rounded-md border-0 bg-light-surface-container-low px-4 py-3 font-title text-title-md text-light-on-surface focus:bg-light-surface-container-lowest focus:ring-2 focus:ring-light-primary">
+
+          <textarea id="study-note-body" rows="9" aria-label="Nội dung ghi chú" class="w-full rounded-md border-0 bg-light-surface-container-low p-gutter-md font-body text-body-md text-light-on-surface focus:bg-light-surface-container-lowest focus:ring-2 focus:ring-light-primary resize-none">1. Nguyên tắc cốt lõi:
+- Luôn đối chiếu trực tiếp với thông tin trong bài đọc, không dùng kiến thức nền để suy đoán.
+- Chú ý các từ mang tính tuyệt đối (always, never, only, all) vì đây thường là bẫy biến câu thành False.
+
+2. Từ vựng ghi nhớ hôm nay:
+- ubiquitous (adj): phổ biến khắp nơi
+- mitigate (v): làm giảm nhẹ, dịu bớt
+- empirical evidence: bằng chứng thực nghiệm</textarea>
+
+          <div class="flex items-center justify-between gap-gutter-md">
+            <span id="study-save-msg" class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Đã đồng bộ với ngày 05/12/2026</span>
+            <button id="study-save-btn" type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">check</span>
+              <span data-design-text-token="label-lg">Lưu ghi chú</span>
+            </button>
+          </div>
+
+          <!-- Recent Study Notes Archive -->
+          <div class="pt-gutter-md border-t border-light-surface-container flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Ghi chú những ngày trước</span>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+              <button type="button" class="recent-note-btn rounded-md bg-light-surface-container-low p-gutter-md text-left hover:bg-light-surface-container flex flex-col gap-1" data-title="Design System — Phân tầng màu Surface &amp; Container" data-body="- Tách rõ nền canvas (surface) và nền thẻ (surface-container-lowest) để giữ độ thoáng.
+- Hạn chế dùng viền đậm, ưu tiên bóng đổ nhẹ và khoảng trắng.">
+                <span class="font-mono text-mono-sm text-light-primary tabular-nums" data-design-text-token="mono-sm">04/12/2026 · #UI-Systems</span>
+                <span class="font-body text-body-md text-light-on-surface font-medium" data-design-text-token="body-md">Phân tầng màu Surface &amp; Container</span>
+              </button>
+              <button type="button" class="recent-note-btn rounded-md bg-light-surface-container-low p-gutter-md text-left hover:bg-light-surface-container flex flex-col gap-1" data-title="Atomic Habits — Chương 3: Quy luật 4 bước tạo thói quen" data-body="- Tín hiệu (Cue) -&gt; Khao khát (Craving) -&gt; Phản hồi (Response) -&gt; Phần thưởng (Reward).
+- Muốn duy trì việc học mỗi ngày thì đặt sẵn sách và đồng hồ Pomodoro trên bàn.">
+                <span class="font-mono text-mono-sm text-light-secondary tabular-nums" data-design-text-token="mono-sm">03/12/2026 · #Đọc-sách</span>
+                <span class="font-body text-body-md text-light-on-surface font-medium" data-design-text-token="body-md">Quy luật 4 bước tạo thói quen</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      let totalSeconds = 25 * 60;
+      let remaining = totalSeconds;
+      let timer = null;
+
+      const display = document.getElementById('study-pomo-display');
+      const bar = document.getElementById('study-pomo-bar');
+      const toggleBtn = document.getElementById('study-pomo-toggle');
+      const toggleIcon = document.getElementById('study-pomo-icon');
+      const toggleLabel = document.getElementById('study-pomo-label');
+      const resetBtn = document.getElementById('study-pomo-reset');
+      const modeBtns = document.querySelectorAll('.study-mode-btn');
+
+      function fmt(sec) {
+        return Math.floor(sec / 60).toString().padStart(2, '0') + ':' + (sec % 60).toString().padStart(2, '0');
+      }
+
+      function render() {
+        display.textContent = fmt(remaining);
+        bar.style.width = (totalSeconds > 0 ? ((totalSeconds - remaining) / totalSeconds) * 100 : 0) + '%';
+        if (!timer) toggleLabel.textContent = 'Bắt đầu ' + fmt(remaining);
+      }
+
+      function stop() {
+        if (timer) {
+          clearInterval(timer);
+          timer = null;
+        }
+        toggleIcon.textContent = 'play_arrow';
+        render();
+      }
+
+      toggleBtn.addEventListener('click', function () {
+        if (timer) {
+          stop();
+        } else {
+          toggleIcon.textContent = 'pause';
+          toggleLabel.textContent = 'Tạm dừng';
+          timer = setInterval(function () {
+            if (remaining > 0) {
+              remaining -= 1;
+              render();
+            } else {
+              stop();
+            }
+          }, 1000);
+        }
+      });
+
+      resetBtn.addEventListener('click', function () {
+        stop();
+        remaining = totalSeconds;
+        render();
+      });
+
+      modeBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          stop();
+          totalSeconds = parseInt(btn.getAttribute('data-minutes'), 10) * 60;
+          remaining = totalSeconds;
+          modeBtns.forEach(function (b) {
+            b.setAttribute('aria-pressed', 'false');
+            b.className = 'study-mode-btn px-3.5 py-1.5 rounded-full bg-light-surface-container-low text-light-on-surface-variant hover:bg-light-surface-container font-label text-label-md';
+          });
+          btn.setAttribute('aria-pressed', 'true');
+          btn.className = 'study-mode-btn px-3.5 py-1.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-md';
+          render();
+        });
+      });
+
+      const saveBtn = document.getElementById('study-save-btn');
+      const saveMsg = document.getElementById('study-save-msg');
+      saveBtn.addEventListener('click', function () {
+        saveMsg.textContent = 'Đã lưu ghi chú thành công';
+        setTimeout(function () {
+          saveMsg.textContent = 'Đã đồng bộ với ngày 05/12/2026';
+        }, 2500);
+      });
+
+      document.querySelectorAll('.recent-note-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.getElementById('study-note-title').value = btn.getAttribute('data-title');
+          document.getElementById('study-note-body').value = btn.getAttribute('data-body');
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>
