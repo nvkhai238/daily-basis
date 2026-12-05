@@ -806,6 +806,9 @@ async fn export_csv(
     user: AuthUser,
     Query(query): Query<ExportQuery>,
 ) -> Result<Response, AppError> {
+    if query.format.as_deref() == Some("json") {
+        return export_json(&s, user.id).await;
+    }
     if query.format.as_deref().unwrap_or("csv") != "csv" {
         return Err(AppError::BadRequest("Định dạng xuất không được hỗ trợ"));
     }
@@ -841,6 +844,81 @@ async fn export_csv(
         HeaderValue::from_str(&format!("attachment; filename=chi-tieu-{month}.csv")).unwrap(),
     );
     Ok(response)
+}
+
+async fn export_json(state: &AppState, user_id: Uuid) -> Result<Response, AppError> {
+    let user = sqlx::query_scalar::<_, Value>(
+        "SELECT to_jsonb(u)-'password_hash' AS data FROM users u WHERE id=$1",
+    )
+    .bind(user_id)
+    .fetch_one(&state.db)
+    .await?;
+    let mut backup = serde_json::Map::new();
+    backup.insert("user".into(), camelize_json(user));
+    for (name, table) in [
+        ("wallets", "wallets"),
+        ("transactions", "transactions"),
+        ("budgets", "budgets"),
+        ("recurringTransactions", "recurring_transactions"),
+        ("savingsGoals", "savings_goals"),
+        ("scheduleTasks", "schedule_tasks"),
+        ("lunarEvents", "lunar_events"),
+        ("habits", "habits"),
+        ("habitLogs", "habit_logs"),
+        ("dailyWellness", "daily_wellness"),
+        ("studySubjects", "study_subjects"),
+        ("studyNotes", "study_notes"),
+        ("flashcards", "flashcards"),
+        ("pomodoroSessions", "pomodoro_sessions"),
+        ("studyMicroGoals", "study_micro_goals"),
+        ("musicPlaylists", "music_playlists"),
+        ("assistantMessages", "assistant_messages"),
+        ("weeklyReviews", "weekly_reviews"),
+    ] {
+        let query = format!("SELECT COALESCE(jsonb_agg(to_jsonb(row_data)), '[]'::jsonb) FROM (SELECT * FROM {table} WHERE user_id=$1) row_data");
+        let value: Value = sqlx::query_scalar(&query)
+            .bind(user_id)
+            .fetch_one(&state.db)
+            .await?;
+        backup.insert(name.into(), camelize_json(value));
+    }
+    let mut response = Json(Value::Object(backup)).into_response();
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/json; charset=utf-8"),
+    );
+    response.headers_mut().insert(
+        header::CONTENT_DISPOSITION,
+        HeaderValue::from_static("attachment; filename=daily-basis-backup.json"),
+    );
+    Ok(response)
+}
+
+fn camelize_json(value: Value) -> Value {
+    match value {
+        Value::Array(values) => Value::Array(values.into_iter().map(camelize_json).collect()),
+        Value::Object(values) => Value::Object(
+            values
+                .into_iter()
+                .map(|(key, value)| {
+                    let mut camel = String::with_capacity(key.len());
+                    let mut uppercase_next = false;
+                    for character in key.chars() {
+                        if character == '_' {
+                            uppercase_next = true;
+                        } else if uppercase_next {
+                            camel.extend(character.to_uppercase());
+                            uppercase_next = false;
+                        } else {
+                            camel.push(character);
+                        }
+                    }
+                    (camel, camelize_json(value))
+                })
+                .collect(),
+        ),
+        other => other,
+    }
 }
 
 #[cfg(test)]

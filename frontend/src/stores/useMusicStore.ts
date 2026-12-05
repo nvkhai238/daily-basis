@@ -1,6 +1,7 @@
 "use client";
 import { create } from "zustand";
-type Playlist = {
+export type Playlist = {
+  id?: string;
   title: string;
   channel: string;
   youtubeId: string;

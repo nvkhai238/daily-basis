@@ -12,40 +12,33 @@ export function AmbientAudioEngine() {
     master.gain.value = 0.12;
     master.connect(context.destination);
     const nodes: AudioNode[] = [];
-    if (hum) {
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.frequency.value = 110;
-      gain.gain.value = (hum / 100) * 0.06;
-      oscillator.connect(gain);
-      gain.connect(master);
-      oscillator.start();
-      nodes.push(oscillator, gain);
-    }
-    if (noise || rain) {
+    const makeNoise = (level: number, filterType: BiquadFilterType, frequency: number, output: number) => {
+      if (level <= 0) return;
       const buffer = context.createBuffer(
         1,
         context.sampleRate * 2,
         context.sampleRate,
       );
       const data = buffer.getChannelData(0);
-      const level = Math.max(noise, rain) / 100;
       for (let i = 0; i < data.length; i++)
-        data[i] = (Math.random() * 2 - 1) * level;
+        data[i] = (Math.random() * 2 - 1) * (level / 100);
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.loop = true;
       const filter = context.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.frequency.value = rain ? 900 : 1800;
+      filter.type = filterType;
+      filter.frequency.value = frequency;
       const gain = context.createGain();
-      gain.gain.value = 0.15 + (rain / 100) * 0.1;
+      gain.gain.value = output;
       source.connect(filter);
       filter.connect(gain);
       gain.connect(master);
       source.start();
       nodes.push(source, filter, gain);
-    }
+    };
+    makeNoise(rain, "lowpass", 900, 0.22);
+    makeNoise(noise, "bandpass", 1200, 0.16);
+    makeNoise(hum, "lowpass", 180, 0.24);
     return () => {
       nodes.forEach((node) => {
         try {

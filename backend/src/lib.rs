@@ -3,6 +3,7 @@ pub mod config;
 pub mod domain;
 pub mod error;
 pub mod routes;
+pub mod services;
 pub mod state;
 
 use axum::{routing::get, Router};
@@ -18,7 +19,10 @@ pub fn app(state: AppState) -> Router {
                 .merge(routes::finance::router())
                 .merge(routes::lunar::router())
                 .merge(routes::habits::router())
-                .merge(routes::study::router()),
+                .merge(routes::study::router())
+                .merge(routes::assistant::router())
+                .merge(routes::music::router())
+                .merge(routes::settings::router()),
         )
         .with_state(state)
 }
