@@ -12,7 +12,11 @@ const config: Config = {
       outline: 'var(--color-outline)', success: 'var(--color-success)', warning: 'var(--color-warning)', error: 'var(--color-error)',
     },
     boxShadow: { card: 'var(--shadow-card)' },
-    fontFamily: { display: ['var(--font-fraunces)'], sans: ['var(--font-geologica)'], mono: ['var(--font-azeret-mono)'] },
+    fontFamily: {
+      display: ['var(--font-display)', 'Lora', 'Georgia', 'serif'],
+      sans: ['var(--font-sans)', 'Be Vietnam Pro', 'system-ui', 'sans-serif'],
+      mono: ['var(--font-mono)', 'JetBrains Mono', 'ui-monospace', 'monospace'],
+    },
   } },
   plugins: [],
 };
