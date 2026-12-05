@@ -19,9 +19,7 @@ pub fn router() -> Router<AppState> {
         .route("/habits/{id}", patch(update_habit).delete(delete_habit))
         .route("/habits/{id}/toggle", post(toggle_habit))
         .route("/wellness", get(get_wellness).put(put_wellness))
-        .route("/notes/{date}", get(get_note).put(put_note))
         .route("/pomodoro", get(get_pomodoro).post(create_pomodoro))
-        .route("/lunar", get(get_lunar))
 }
 #[derive(Deserialize)]
 struct DateQuery {
@@ -176,6 +174,14 @@ struct HabitInput {
     icon: Option<String>,
     target_days_per_week: Option<i32>,
 }
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct HabitPatch {
+    name: Option<String>,
+    icon: Option<String>,
+    target_days_per_week: Option<i32>,
+    is_archived: Option<bool>,
+}
 async fn habits(
     State(s): State<AppState>,
     u: AuthUser,
@@ -192,7 +198,7 @@ async fn create_habit(
     u: AuthUser,
     Json(i): Json<HabitInput>,
 ) -> Result<(axum::http::StatusCode, Json<Value>), AppError> {
-    if i.name.trim().is_empty() {
+    if i.name.trim().is_empty() || i.name.trim().len() > 120 {
         return Err(AppError::BadRequest("Tên thói quen không được để trống"));
     }
     let id:Uuid=sqlx::query_scalar("INSERT INTO habits(user_id,name,icon,target_days_per_week) VALUES($1,$2,$3,$4) RETURNING id").bind(u.id).bind(i.name.trim()).bind(i.icon.unwrap_or("check_circle".into())).bind(i.target_days_per_week.unwrap_or(7).clamp(1,7)).fetch_one(&s.db).await?;
@@ -202,9 +208,15 @@ async fn update_habit(
     State(s): State<AppState>,
     u: AuthUser,
     Path(id): Path<Uuid>,
-    Json(i): Json<HabitInput>,
+    Json(i): Json<HabitPatch>,
 ) -> Result<Json<Value>, AppError> {
-    let n=sqlx::query("UPDATE habits SET name=COALESCE($3,name),icon=COALESCE($4,icon),target_days_per_week=COALESCE($5,target_days_per_week) WHERE user_id=$1 AND id=$2").bind(u.id).bind(id).bind(i.name).bind(i.icon).bind(i.target_days_per_week.map(|x|x.clamp(1,7))).execute(&s.db).await?.rows_affected();
+    if i.name
+        .as_ref()
+        .is_some_and(|name| name.trim().is_empty() || name.trim().len() > 120)
+    {
+        return Err(AppError::BadRequest("Tên thói quen chưa hợp lệ"));
+    }
+    let n=sqlx::query("UPDATE habits SET name=COALESCE($3,name),icon=COALESCE($4,icon),target_days_per_week=COALESCE($5,target_days_per_week),is_archived=COALESCE($6,is_archived) WHERE user_id=$1 AND id=$2").bind(u.id).bind(id).bind(i.name.map(|v|v.trim().to_owned())).bind(i.icon).bind(i.target_days_per_week.map(|x|x.clamp(1,7))).bind(i.is_archived).execute(&s.db).await?.rows_affected();
     if n == 0 {
         return Err(AppError::BadRequest("Không tìm thấy thói quen"));
     }
@@ -267,34 +279,6 @@ async fn put_wellness(
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct NoteInput {
-    title: String,
-    content: String,
-    tags: Option<Value>,
-    subject_id: Option<Uuid>,
-}
-async fn get_note(
-    State(s): State<AppState>,
-    u: AuthUser,
-    Path(date): Path<String>,
-) -> Result<Json<Value>, AppError> {
-    let d = date_str(requested_date(Some(date))?);
-    let r=sqlx::query("SELECT id,date,title,content,tags,subject_id FROM study_notes WHERE user_id=$1 AND date=$2").bind(u.id).bind(&d).fetch_optional(&s.db).await?;
-    Ok(Json(r.map(|x|json!({"id":x.try_get::<Uuid,_>("id").unwrap(),"date":x.try_get::<String,_>("date").unwrap(),"title":x.try_get::<String,_>("title").unwrap(),"content":x.try_get::<String,_>("content").unwrap(),"tags":x.try_get::<Value,_>("tags").unwrap(),"subjectId":x.try_get::<Option<Uuid>,_>("subject_id").unwrap()})).unwrap_or(json!({"date":d,"title":"","content":"","tags":[]}))))
-}
-async fn put_note(
-    State(s): State<AppState>,
-    u: AuthUser,
-    Path(date): Path<String>,
-    Json(i): Json<NoteInput>,
-) -> Result<Json<Value>, AppError> {
-    let d = date_str(requested_date(Some(date))?);
-    let tags = i.tags.unwrap_or(json!([]));
-    let id:Uuid=sqlx::query_scalar("INSERT INTO study_notes(user_id,date,title,content,tags,subject_id) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(user_id,date) DO UPDATE SET title=EXCLUDED.title,content=EXCLUDED.content,tags=EXCLUDED.tags,subject_id=EXCLUDED.subject_id,updated_at=NOW() RETURNING id").bind(u.id).bind(d).bind(i.title).bind(i.content).bind(tags).bind(i.subject_id).fetch_one(&s.db).await?;
-    Ok(Json(json!({"id":id,"saved":true})))
-}
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct PomodoroInput {
     task_id: Option<Uuid>,
     subject_id: Option<Uuid>,
@@ -352,11 +336,4 @@ async fn create_pomodoro(
     }
     let id:Uuid=sqlx::query_scalar("INSERT INTO pomodoro_sessions(user_id,task_id,subject_id,date,mode,duration_minutes,tag,completed_at) VALUES($1,$2,$3,$4,$5,$6,$7,NOW()) RETURNING id").bind(u.id).bind(i.task_id).bind(i.subject_id).bind(d).bind(i.mode).bind(i.duration_minutes).bind(i.tag).fetch_one(&s.db).await?;
     Ok((axum::http::StatusCode::CREATED, Json(json!({"id":id}))))
-}
-async fn get_lunar(_user: AuthUser, Query(q): Query<DateQuery>) -> Result<Json<Value>, AppError> {
-    let d = requested_date(q.date)?;
-    let a = lunar::almanac(d);
-    Ok(Json(
-        json!({"date":date_str(d),"lunar":{"day":a.lunar.day,"month":a.lunar.month,"year":a.lunar.year,"isLeapMonth":a.lunar.is_leap_month},"canChiDay":a.can_chi_day,"canChiMonth":a.can_chi_month,"canChiYear":a.can_chi_year,"isHoangDao":a.is_hoang_dao,"hoangDaoHours":a.hoang_dao_hours,"solarTerm":a.solar_term,"shouldDo":a.should_do,"avoid":a.avoid}),
-    ))
 }

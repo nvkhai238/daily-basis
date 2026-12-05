@@ -10,6 +10,8 @@ type State = {
   targetEndTime: number | null;
   pausedSeconds: number;
   linkedTaskId: string | null;
+  linkedSubjectId: string | null;
+  focusTag: string;
   focusMode: boolean;
   remainingSeconds: number;
   setMode: (mode: Mode, minutes: number) => void;
@@ -17,6 +19,8 @@ type State = {
   reset: () => void;
   tick: () => void;
   linkTask: (id: string | null) => void;
+  linkSubject: (id: string | null) => void;
+  setFocusTag: (tag: string) => void;
   toggleFocus: () => void;
 };
 export const usePomodoroStore = create<State>()(
@@ -27,6 +31,8 @@ export const usePomodoroStore = create<State>()(
       targetEndTime: null,
       pausedSeconds: 1500,
       linkedTaskId: null,
+      linkedSubjectId: null,
+      focusTag: "",
       focusMode: false,
       remainingSeconds: 1500,
       setMode: (mode, minutes) =>
@@ -83,8 +89,14 @@ export const usePomodoroStore = create<State>()(
                 mode: "focus",
                 durationMinutes: s.durationMinutes,
                 taskId: s.linkedTaskId,
+                subjectId: s.linkedSubjectId,
+                tag: s.focusTag || null,
               }),
-            });
+            }).then(() => {
+              if (typeof window !== "undefined") {
+                window.dispatchEvent(new Event("daily-basis-focus-complete"));
+              }
+            }).catch(() => undefined);
             if (typeof window !== "undefined") {
               try {
                 const ctx = new AudioContext();
@@ -102,6 +114,8 @@ export const usePomodoroStore = create<State>()(
         }
       },
       linkTask: (id) => set({ linkedTaskId: id }),
+      linkSubject: (id) => set({ linkedSubjectId: id }),
+      setFocusTag: (focusTag) => set({ focusTag }),
       toggleFocus: () => set((s) => ({ focusMode: !s.focusMode })),
     }),
     {
@@ -112,6 +126,8 @@ export const usePomodoroStore = create<State>()(
         targetEndTime: s.targetEndTime,
         pausedSeconds: s.pausedSeconds,
         linkedTaskId: s.linkedTaskId,
+        linkedSubjectId: s.linkedSubjectId,
+        focusTag: s.focusTag,
         focusMode: s.focusMode,
         remainingSeconds: s.remainingSeconds,
       }),

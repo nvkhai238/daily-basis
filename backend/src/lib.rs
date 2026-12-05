@@ -14,7 +14,11 @@ pub fn app(state: AppState) -> Router {
         .nest("/api/auth", routes::auth::router())
         .nest(
             "/api",
-            routes::hub::router().merge(routes::finance::router()),
+            routes::hub::router()
+                .merge(routes::finance::router())
+                .merge(routes::lunar::router())
+                .merge(routes::habits::router())
+                .merge(routes::study::router()),
         )
         .with_state(state)
 }
