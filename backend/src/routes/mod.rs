@@ -1,5 +1,6 @@
 pub mod assistant;
 pub mod auth;
+pub mod bank;
 pub mod finance;
 pub mod habits;
 pub mod health;
