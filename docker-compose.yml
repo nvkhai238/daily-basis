@@ -1,0 +1,63 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-daily_basis}
+      POSTGRES_USER: ${POSTGRES_USER:-daily_basis}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-daily_basis_dev}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - daily_basis_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-daily_basis} -d ${POSTGRES_DB:-daily_basis}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    networks: [daily-basis-net]
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgres://daily_basis:daily_basis_dev@db:5432/daily_basis}
+      JWT_SECRET: ${JWT_SECRET:-replace-this-with-a-long-random-secret}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      PORT: 8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [daily-basis-net]
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_INTERNAL_URL: ${BACKEND_INTERNAL_URL:-http://backend:8080}
+    environment:
+      BACKEND_INTERNAL_URL: ${BACKEND_INTERNAL_URL:-http://backend:8080}
+      NODE_ENV: production
+    ports:
+      - "3000:3000"
+    depends_on: [backend]
+    networks: [daily-basis-net]
+
+  adminer:
+    image: adminer:4
+    profiles: [tools]
+    ports:
+      - "8081:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [daily-basis-net]
+
+volumes:
+  daily_basis_pgdata:
+
+networks:
+  daily-basis-net:
+    name: daily-basis-net
