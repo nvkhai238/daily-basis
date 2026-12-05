@@ -4,7 +4,7 @@ use axum::{
     routing::{get, patch, post},
     Json, Router,
 };
-use chrono::{NaiveDate, Timelike, Utc};
+use chrono::{NaiveDate, Utc};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::Row;
@@ -19,7 +19,6 @@ pub fn router() -> Router<AppState> {
         .route("/habits/{id}", patch(update_habit).delete(delete_habit))
         .route("/habits/{id}/toggle", post(toggle_habit))
         .route("/wellness", get(get_wellness).put(put_wellness))
-        .route("/expenses", post(create_expense))
         .route("/notes/{date}", get(get_note).put(put_note))
         .route("/pomodoro", get(get_pomodoro).post(create_pomodoro))
         .route("/lunar", get(get_lunar))
@@ -264,51 +263,6 @@ async fn put_wellness(
     }
     sqlx::query("INSERT INTO daily_wellness(user_id,date,mood,energy_level,water_glasses,sleep_hours,reflection) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(user_id,date) DO UPDATE SET mood=EXCLUDED.mood,energy_level=EXCLUDED.energy_level,water_glasses=EXCLUDED.water_glasses,sleep_hours=EXCLUDED.sleep_hours,reflection=EXCLUDED.reflection").bind(u.id).bind(d).bind(i.mood).bind(i.energy_level).bind(i.water_glasses.unwrap_or(0).max(0)).bind(i.sleep_hours).bind(i.reflection).execute(&s.db).await?;
     Ok(Json(json!({"saved":true})))
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ExpenseInput {
-    wallet_id: Uuid,
-    description: String,
-    amount: i64,
-    category: String,
-    date: Option<String>,
-    time: Option<String>,
-    note: Option<String>,
-}
-async fn create_expense(
-    State(s): State<AppState>,
-    u: AuthUser,
-    Json(i): Json<ExpenseInput>,
-) -> Result<(axum::http::StatusCode, Json<Value>), AppError> {
-    if i.amount <= 0 || i.description.trim().is_empty() {
-        return Err(AppError::BadRequest(
-            "Mô tả không được trống và số tiền phải lớn hơn 0",
-        ));
-    }
-    let d = date_str(requested_date(i.date)?);
-    let time = i.time.unwrap_or_else(|| {
-        let now = Utc::now() + chrono::Duration::hours(7);
-        format!("{:02}:{:02}", now.hour(), now.minute())
-    });
-    let mut tx = s.db.begin().await?;
-    let wallet = sqlx::query("SELECT id FROM wallets WHERE id=$1 AND user_id=$2 FOR UPDATE")
-        .bind(i.wallet_id)
-        .bind(u.id)
-        .fetch_optional(&mut *tx)
-        .await?
-        .ok_or(AppError::BadRequest("Không tìm thấy ví"))?;
-    let _ = wallet;
-    let id:Uuid=sqlx::query_scalar("INSERT INTO transactions(user_id,wallet_id,type,date,time,description,amount,category,note) VALUES($1,$2,'expense',$3,$4,$5,$6,$7,$8) RETURNING id").bind(u.id).bind(i.wallet_id).bind(d).bind(time).bind(i.description.trim()).bind(i.amount).bind(i.category).bind(i.note).fetch_one(&mut *tx).await?;
-    sqlx::query("UPDATE wallets SET balance=balance-$3 WHERE id=$1 AND user_id=$2")
-        .bind(i.wallet_id)
-        .bind(u.id)
-        .bind(i.amount)
-        .execute(&mut *tx)
-        .await?;
-    tx.commit().await?;
-    Ok((axum::http::StatusCode::CREATED, Json(json!({"id":id}))))
 }
 
 #[derive(Deserialize)]
