@@ -210,6 +210,16 @@ pub fn parse_statement(
     Ok(transactions)
 }
 
+/// Splits a webhook body into transaction objects: SePay sends one flat object,
+/// Casso V2 wraps one in `data`, legacy Casso sends an array in `data`.
+pub fn webhook_entries(payload: &Value) -> Vec<&Value> {
+    match payload.get("data") {
+        Some(Value::Array(items)) => items.iter().collect(),
+        Some(data) => vec![data],
+        None => vec![payload],
+    }
+}
+
 pub fn normalize_webhook(payload: &Value) -> Result<ParsedBankTransaction, String> {
     let payload = payload.get("data").unwrap_or(payload);
     let get = |keys: &[&str]| {
@@ -225,20 +235,28 @@ pub fn normalize_webhook(payload: &Value) -> Result<ParsedBankTransaction, Strin
         "code",
     ])
     .ok_or("Thiếu mã giao dịch")?;
-    let amount = get(&["transferAmount", "amount", "transfer_amount", "money"])
-        .and_then(|v| parse_money(&v).checked_abs())
+    let signed_amount = get(&["transferAmount", "amount", "transfer_amount", "money"])
+        .map(|v| parse_money(&v))
+        .ok_or("Số tiền giao dịch không hợp lệ")?;
+    let amount = signed_amount
+        .checked_abs()
         .filter(|amount| *amount > 0)
         .ok_or("Số tiền giao dịch không hợp lệ")?;
-    let kind = get(&["transferType", "type", "transactionType", "direction"])
-        .unwrap_or_default()
-        .to_lowercase();
-    let tx_type = if ["in", "credit", "receive", "deposit", "thu"]
-        .iter()
-        .any(|hint| kind.contains(hint))
-    {
-        "income"
-    } else {
-        "expense"
+    let tx_type = match get(&["transferType", "type", "transactionType", "direction"]) {
+        Some(kind) => {
+            let kind = kind.to_lowercase();
+            if ["in", "credit", "receive", "deposit", "thu"]
+                .iter()
+                .any(|hint| kind.contains(hint))
+            {
+                "income"
+            } else {
+                "expense"
+            }
+        }
+        // Casso has no direction field: money out is a negative amount.
+        None if signed_amount < 0 => "expense",
+        None => "income",
     };
     let description = get(&[
         "content",
@@ -248,13 +266,27 @@ pub fn normalize_webhook(payload: &Value) -> Result<ParsedBankTransaction, Strin
         "remark",
     ])
     .unwrap_or_else(|| "Giao dịch ngân hàng".into());
-    let date = get(&["transactionDate", "transaction_date", "date", "when"])
+    let date_keys = [
+        "transactionDate",
+        "transactionDateTime",
+        "transaction_date",
+        "date",
+        "when",
+    ];
+    let date = get(&date_keys)
         .map(|v| normalize_date(&v))
         .unwrap_or_else(today_vn);
-    let time = get(&["transactionDate", "transaction_date", "date", "when"])
+    let time = get(&date_keys)
         .map(|v| normalize_time(&v))
         .unwrap_or_else(current_vn_time);
-    let balance = get(&["accumulated", "balance", "balanceAfter", "balance_after"])
+    let balance = get(&[
+        "accumulated",
+        "runningBalance",
+        "cusum_balance",
+        "balance",
+        "balanceAfter",
+        "balance_after",
+    ])
         .and_then(|v| positive_money(&v));
     let categorized = categorize(&description, &[]);
     Ok(ParsedBankTransaction {
@@ -493,7 +525,9 @@ fn normalize_date(value: &str) -> String {
     today_vn()
 }
 fn normalize_time(value: &str) -> String {
+    // Accepts "HH:mm[:ss]" or a datetime such as "2026-12-20 09:15:00" / "2026-12-20T09:15".
     let value = value.trim();
+    let value = value.rsplit([' ', 'T']).next().unwrap_or(value);
     value
         .get(..5)
         .filter(|time| time.as_bytes().get(2) == Some(&b':'))
@@ -584,6 +618,31 @@ mod tests {
         assert_eq!(normalized.external_tx_id, "casso-456");
         assert_eq!(normalized.tx_type, "income");
         assert_eq!(normalized.amount, 42_000);
+    }
+
+    #[test]
+    fn casso_payloads_use_amount_sign_and_may_batch() {
+        let legacy = serde_json::json!({"error": 0, "data": [
+            {"id": 1, "tid": "TF1", "description": "LUONG T12", "amount": 15000000, "cusum_balance": 20000000, "when": "2026-12-20 08:00:00"},
+            {"id": 2, "tid": "TF2", "description": "GRAB 123", "amount": -55000, "when": "2026-12-20 09:15:00"}
+        ]});
+        let entries = webhook_entries(&legacy);
+        assert_eq!(entries.len(), 2);
+        let income = normalize_webhook(entries[0]).unwrap();
+        let expense = normalize_webhook(entries[1]).unwrap();
+        assert_eq!((income.tx_type.as_str(), income.amount, income.balance_after), ("income", 15_000_000, Some(20_000_000)));
+        assert_eq!((expense.tx_type.as_str(), expense.amount), ("expense", 55_000));
+        assert_eq!(expense.time, "09:15");
+
+        let v2 = serde_json::json!({"error": 0, "data": {"id": 9, "reference": "FT9", "description": "HOC PHI", "amount": -2000000, "runningBalance": 5000000, "transactionDateTime": "2026-12-21 10:30:00"}});
+        let entries = webhook_entries(&v2);
+        assert_eq!(entries.len(), 1);
+        let tx = normalize_webhook(entries[0]).unwrap();
+        assert_eq!((tx.tx_type.as_str(), tx.amount, tx.date.as_str()), ("expense", 2_000_000, "2026-12-21"));
+
+        let sepay = serde_json::json!({"id": 92704, "transferType": "out", "transferAmount": 5000000, "content": "x", "transactionDate": "2024-07-02 11:08:33"});
+        assert_eq!(webhook_entries(&sepay).len(), 1);
+        assert_eq!(normalize_webhook(&sepay).unwrap().tx_type, "expense");
     }
 
     #[test]

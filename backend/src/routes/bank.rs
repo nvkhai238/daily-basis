@@ -543,9 +543,10 @@ async fn authenticated_connection(
                 .or_else(|| value.strip_prefix("Bearer "))
         })
         .or_else(|| {
-            headers
-                .get("x-webhook-secret")
-                .and_then(|value| value.to_str().ok())
+            // x-webhook-secret: custom forwarders; secure-token: Casso legacy webhook.
+            ["x-webhook-secret", "secure-token"]
+                .into_iter()
+                .find_map(|name| headers.get(name).and_then(|value| value.to_str().ok()))
         })
         .ok_or(AppError::Unauthorized)?;
     let row=sqlx::query("SELECT user_id,wallet_id,webhook_secret_enc,auto_approve,provider FROM bank_connections WHERE id=$1 AND is_active=TRUE").bind(id).fetch_optional(&state.db).await?.ok_or(AppError::Unauthorized)?;
@@ -567,21 +568,28 @@ async fn webhook(
     Json(payload): Json<Value>,
 ) -> Result<Json<Value>, AppError> {
     let (user, wallet, auto, provider) = authenticated_connection(&state, id, &headers).await?;
-    let mut item = bank_parser::normalize_webhook(&payload)
+    let items = bank_parser::webhook_entries(&payload)
+        .into_iter()
+        .map(bank_parser::normalize_webhook)
+        .collect::<Result<Vec<_>, _>>()
         .map_err(|_| AppError::BadRequest("Dữ liệu webhook không hợp lệ"))?;
-    apply_rules(&state, user, &mut item).await?;
     let source = if matches!(provider.as_str(), "sepay" | "casso") {
         provider.as_str()
     } else {
         "notification"
     };
-    let result = accept_incoming(&state, user, wallet, id, auto, item, source).await?;
+    // Dedup by external_tx_id makes provider retries of an already stored item harmless.
+    for mut item in items {
+        apply_rules(&state, user, &mut item).await?;
+        accept_incoming(&state, user, wallet, id, auto, item, source).await?;
+    }
     sqlx::query("UPDATE bank_connections SET last_synced_at=NOW() WHERE id=$1 AND user_id=$2")
         .bind(id)
         .bind(user)
         .execute(&state.db)
         .await?;
-    Ok(Json(result))
+    // SePay counts a delivery as failed unless the body is exactly {"success": true}.
+    Ok(Json(json!({"success": true})))
 }
 async fn ingest(
     State(state): State<AppState>,
