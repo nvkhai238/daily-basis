@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import { useMusicStore } from "@/stores/useMusicStore";
+import { localTracks, useMusicStore } from "@/stores/useMusicStore";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
@@ -51,7 +51,7 @@ export default function AssistantPage() {
       api<{ reviews: Review[] }>("/assistant/weekly-review"),
     ]);
     setMessages(history.messages);
-    setPlaylists(saved.playlists);
+    setPlaylists([...localTracks, ...saved.playlists]);
     setReviews(weekly.reviews);
   }
   useEffect(() => { void load().catch(() => setError("Chưa tải được dữ liệu. Vui lòng thử lại.")); }, []);

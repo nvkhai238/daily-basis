@@ -99,7 +99,7 @@ async fn chat(
             .unwrap_or_else(|| assistant::local_reply(message, &snapshot, date, &intent));
     }
     match intent {
-        AssistantIntent::PlayMusic => actions.push(json!({"type":"play_music","label":"Phát nhạc tập trung","youtubeId":"jfKfPfyJRdk","title":"Lo-fi tập trung","channel":"Daily Basis","durationLabel":"Trực tiếp","icon":"headphones"})),
+        AssistantIntent::PlayMusic => actions.push(json!({"type":"play_music","label":"Phát nhạc tập trung","youtubeId":"lTRiuFIWV54","title":"Lo-fi tập trung","channel":"Daily Basis","durationLabel":"1 giờ","icon":"headphones"})),
         AssistantIntent::Navigate { path, label } => actions.push(json!({"type":"navigate","label":label,"path":path})),
         AssistantIntent::GenerateWeeklyReview => {},
         _ => {}

@@ -10,6 +10,7 @@ import { Icon } from "@/components/ui/Icon";
 import { ThemeToggle } from "./ThemeToggle";
 import { GlobalRuntimeController } from "@/components/runtime/GlobalRuntimeController";
 import { GlobalYouTubeMount } from "@/components/runtime/GlobalYouTubeMount";
+import { LocalAudioPlayer } from "@/components/runtime/LocalAudioPlayer";
 import { MiniStatusBar } from "@/components/runtime/MiniStatusBar";
 import { QuickExpenseModal } from "@/components/runtime/QuickExpenseModal";
 import { AmbientAudioEngine } from "@/components/runtime/AmbientAudioEngine";
@@ -44,6 +45,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen pb-24 md:pb-8">
       <GlobalRuntimeController />
       <GlobalYouTubeMount />
+      <LocalAudioPlayer />
       <AmbientAudioEngine />
       <ReminderCenter />
       <header className="sticky top-0 z-30 border-b border-outline-variant/20 bg-surface/90 backdrop-blur-xl">

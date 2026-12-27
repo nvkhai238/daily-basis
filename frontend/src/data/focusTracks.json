@@ -1,0 +1,50 @@
+[
+  {
+    "title": "Solace",
+    "channel": "Scott Buckley (CC BY)",
+    "youtubeId": "nTtln5hekqw",
+    "durationLabel": "5:56",
+    "icon": "music_note",
+    "src": "/music/nTtln5hekqw.m4a"
+  },
+  {
+    "title": "In This Moment",
+    "channel": "Scott Buckley (CC BY)",
+    "youtubeId": "ittj60VE6bU",
+    "durationLabel": "3:20",
+    "icon": "music_note",
+    "src": "/music/ittj60VE6bU.m4a"
+  },
+  {
+    "title": "Undertow",
+    "channel": "Scott Buckley (CC BY)",
+    "youtubeId": "mGpFFxNOiII",
+    "durationLabel": "4:10",
+    "icon": "music_note",
+    "src": "/music/mGpFFxNOiII.m4a"
+  },
+  {
+    "title": "Slow Constellations",
+    "channel": "Franguh (CC BY)",
+    "youtubeId": "Cl1mQMspnxU",
+    "durationLabel": "4:00",
+    "icon": "music_note",
+    "src": "/music/Cl1mQMspnxU.m4a"
+  },
+  {
+    "title": "Afternoon Light",
+    "channel": "Franguh (CC BY)",
+    "youtubeId": "90Ygn3I9k4Y",
+    "durationLabel": "3:26",
+    "icon": "music_note",
+    "src": "/music/90Ygn3I9k4Y.m4a"
+  },
+  {
+    "title": "Morning Terrace",
+    "channel": "Franguh (CC BY)",
+    "youtubeId": "vBRV3OwG1UA",
+    "durationLabel": "4:00",
+    "icon": "music_note",
+    "src": "/music/vBRV3OwG1UA.m4a"
+  }
+]

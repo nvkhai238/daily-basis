@@ -17,10 +17,12 @@ declare global {
   }
 }
 export function GlobalYouTubeMount() {
-  const playlist = useMusicStore((s) => s.playlist);
-  const playing = useMusicStore((s) => s.playing);
+  const playlist = useMusicStore((s) => (s.playlist?.src ? null : s.playlist));
+  const playing = useMusicStore((s) => s.playing && !s.playlist?.src);
   const volume = useMusicStore((s) => s.volume);
   const player = useRef<YtPlayer | null>(null);
+  const created = useRef(false);
+  const switching = useRef(false);
   const playlistRef = useRef(playlist);
   const playingRef = useRef(playing);
   const volumeRef = useRef(volume);
@@ -28,24 +30,39 @@ export function GlobalYouTubeMount() {
   playingRef.current = playing;
   volumeRef.current = volume;
   useEffect(() => {
+    if (!playlist) return;
+    if (player.current) {
+      switching.current = true;
+      player.current.loadVideoById(playlist.youtubeId);
+      return;
+    }
+    // YouTube rejects a player without a video id, so create it on the first track.
     const start = () => {
-      if (!window.YT?.Player || player.current) return;
-      player.current = new window.YT.Player("daily-basis-youtube", {
-        width: "1",
-        height: "1",
-        videoId: playlistRef.current?.youtubeId,
+      if (!window.YT?.Player || created.current || !playlistRef.current) return;
+      created.current = true;
+      new window.YT.Player("daily-basis-youtube", {
+        width: "100%",
+        height: "100%",
+        videoId: playlistRef.current.youtubeId,
         playerVars: { autoplay: 0, playsinline: 1 },
         events: {
           onReady: (event: { target: YtPlayer }) => {
+            player.current = event.target;
             event.target.setVolume(volumeRef.current);
-            if (playingRef.current) event.target.playVideo();
-            if (playlistRef.current)
+            if (playlistRef.current && playingRef.current)
               event.target.loadVideoById(playlistRef.current.youtubeId);
           },
           onStateChange: (event: { data: number }) => {
+            // A local track owns the playing state while it is selected.
+            if (useMusicStore.getState().playlist?.src) return;
             if (event.data === window.YT?.PlayerState.PLAYING) {
+              switching.current = false;
               useMusicStore.getState().setPlaying(true);
-            } else if (event.data === 0 || event.data === 2) {
+            } else if (
+              // Replacing a video first reports the old one as paused; that is not the user.
+              !switching.current &&
+              (event.data === 0 || event.data === 2)
+            ) {
               useMusicStore.getState().setPlaying(false);
             }
           },
@@ -62,12 +79,6 @@ export function GlobalYouTubeMount() {
         document.body.appendChild(script);
       }
     }
-    return () => {
-      window.onYouTubeIframeAPIReady = undefined;
-    };
-  }, []);
-  useEffect(() => {
-    if (playlist) player.current?.loadVideoById(playlist.youtubeId);
   }, [playlist]);
   useEffect(() => {
     if (!player.current) return;
@@ -77,11 +88,12 @@ export function GlobalYouTubeMount() {
   useEffect(() => {
     player.current?.setVolume(volume);
   }, [volume]);
+  // Visible while playing so YouTube's own errors and ads can be seen and handled.
   return (
     <div
-      id="daily-basis-youtube"
-      className="fixed -left-[2px] -top-[2px] h-px w-px overflow-hidden"
-      aria-hidden="true"
-    />
+      className={`fixed bottom-20 left-4 z-40 h-[200px] w-[300px] overflow-hidden rounded-[20px] bg-black shadow-card lg:bottom-5 ${playing ? "" : "hidden"}`}
+    >
+      <div id="daily-basis-youtube" />
+    </div>
   );
 }

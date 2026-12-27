@@ -49,7 +49,7 @@ export function DailyHub() {
   const rain = useMusicStore((s) => s.ambientRain);
   const noise = useMusicStore((s) => s.ambientNoise);
   const hum = useMusicStore((s) => s.ambientHum);
-  const selectedPlaylist = useMusicStore((s) => s.playlist);
+  const selectedPlaylist = useMusicStore((s) => (s.playing ? s.playlist : null));
   const refresh = useCallback(async () => {
     try {
       const result = await api<HubData>(`/today?date=${getTodayISODate()}`);
@@ -517,6 +517,14 @@ export function DailyHub() {
               className="min-w-0 flex-1 rounded-full bg-surface-low px-2 py-2 text-xs"
             >
               <option value="">Tắt nhạc</option>
+              {selectedPlaylist &&
+                !curatedPlaylists.some(
+                  (p) => p.youtubeId === selectedPlaylist.youtubeId,
+                ) && (
+                  <option value={selectedPlaylist.youtubeId}>
+                    {selectedPlaylist.title}
+                  </option>
+                )}
               {curatedPlaylists.map((p) => (
                 <option key={p.youtubeId} value={p.youtubeId}>
                   {p.title}

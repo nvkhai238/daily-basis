@@ -1,5 +1,6 @@
 "use client";
 import { create } from "zustand";
+import focusTracks from "@/data/focusTracks.json";
 export type Playlist = {
   id?: string;
   title: string;
@@ -7,6 +8,8 @@ export type Playlist = {
   youtubeId: string;
   durationLabel: string;
   icon: string;
+  /** Audio file served by the app; tracks without it play through YouTube. */
+  src?: string;
 };
 type State = {
   playing: boolean;
@@ -23,14 +26,9 @@ type State = {
     value: number,
   ) => void;
 };
+export const localTracks: Playlist[] = focusTracks;
 export const curatedPlaylists: Playlist[] = [
-  {
-    title: "Lo-fi tập trung",
-    channel: "Daily Basis",
-    youtubeId: "jfKfPfyJRdk",
-    durationLabel: "Trực tiếp",
-    icon: "headphones",
-  },
+  ...localTracks,
   {
     title: "Tiếng mưa dịu nhẹ",
     channel: "Daily Basis",
@@ -39,11 +37,11 @@ export const curatedPlaylists: Playlist[] = [
     icon: "rainy",
   },
   {
-    title: "Piano nhẹ nhàng",
+    title: "Lo-fi tập trung",
     channel: "Daily Basis",
     youtubeId: "lTRiuFIWV54",
-    durationLabel: "3 giờ",
-    icon: "piano",
+    durationLabel: "1 giờ",
+    icon: "headphones",
   },
 ];
 export const useMusicStore = create<State>((set) => ({

@@ -216,8 +216,8 @@ async fn seed(pool: &PgPool) -> Result<(), Box<dyn std::error::Error>> {
         (
             "Nhạc piano tập trung",
             "Daily Basis",
-            "jfKfPfyJRdk",
-            "Trực tiếp",
+            "nTtln5hekqw",
+            "6 phút",
             "piano",
         ),
         (
@@ -230,8 +230,8 @@ async fn seed(pool: &PgPool) -> Result<(), Box<dyn std::error::Error>> {
         (
             "Nhạc lo-fi",
             "Daily Basis",
-            "5qap5aO4i9A",
-            "Trực tiếp",
+            "lTRiuFIWV54",
+            "1 giờ",
             "headphones",
         ),
     ] {
