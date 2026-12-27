@@ -2,7 +2,10 @@ use crate::{
     auth::AuthUser,
     domain::lunar,
     error::AppError,
-    services::assistant::{self, AssistantIntent},
+    services::{
+        assistant::{self, AssistantIntent},
+        schedule::extend_series,
+    },
     state::AppState,
 };
 use axum::{
@@ -198,6 +201,7 @@ async fn load_snapshot(
     date: NaiveDate,
     date_text: &str,
 ) -> Result<Value, AppError> {
+    extend_series(&state.db, user_id, date).await?;
     let day = lunar::almanac(date);
     let tasks = sqlx::query("SELECT id,title,start_time,end_time,status,priority FROM schedule_tasks WHERE user_id=$1 AND date=$2 ORDER BY start_time")
         .bind(user_id).bind(date_text).fetch_all(&state.db).await?;

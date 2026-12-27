@@ -1,4 +1,4 @@
-use daily_basis::{app, config::AppConfig, state::AppState};
+use daily_basis::{app, config::AppConfig, services::calendar_sync, state::AppState};
 use sqlx::postgres::PgPoolOptions;
 use std::net::SocketAddr;
 use tracing_subscriber::EnvFilter;
@@ -18,14 +18,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let address = SocketAddr::from(([0, 0, 0, 0], config.port));
     let listener = tokio::net::TcpListener::bind(address).await?;
     tracing::info!(%address, "Daily Basis API đang chạy");
-    axum::serve(
-        listener,
-        app(AppState {
-            db,
-            config,
-            http: reqwest::Client::new(),
-        }),
-    )
-    .await?;
+    let state = AppState {
+        db,
+        config,
+        http: reqwest::Client::new(),
+    };
+    tokio::spawn(calendar_sync::run_periodic_sync(state.clone()));
+    axum::serve(listener, app(state)).await?;
     Ok(())
 }

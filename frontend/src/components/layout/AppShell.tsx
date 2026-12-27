@@ -13,6 +13,7 @@ import { GlobalYouTubeMount } from "@/components/runtime/GlobalYouTubeMount";
 import { MiniStatusBar } from "@/components/runtime/MiniStatusBar";
 import { QuickExpenseModal } from "@/components/runtime/QuickExpenseModal";
 import { AmbientAudioEngine } from "@/components/runtime/AmbientAudioEngine";
+import { ReminderCenter } from "@/components/runtime/ReminderCenter";
 
 const nav = [
   { href: "/", label: "Hôm nay", icon: "today" },
@@ -44,6 +45,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <GlobalRuntimeController />
       <GlobalYouTubeMount />
       <AmbientAudioEngine />
+      <ReminderCenter />
       <header className="sticky top-0 z-30 border-b border-outline-variant/20 bg-surface/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
           <Link href="/" className="flex shrink-0 items-center gap-2">

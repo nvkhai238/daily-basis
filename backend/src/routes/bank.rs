@@ -121,7 +121,7 @@ fn template(value: &str) -> Result<BankTemplate, AppError> {
         _ => Err(AppError::BadRequest("Mẫu ngân hàng không hợp lệ")),
     }
 }
-fn secret_hash(secret: &str) -> String {
+pub(crate) fn secret_hash(secret: &str) -> String {
     use std::fmt::Write;
     let digest = Sha256::digest(secret.as_bytes());
     let mut encoded = String::with_capacity(digest.len() * 2);
@@ -130,7 +130,7 @@ fn secret_hash(secret: &str) -> String {
     }
     encoded
 }
-fn new_secret() -> String {
+pub(crate) fn new_secret() -> String {
     rand::thread_rng()
         .sample_iter(&Alphanumeric)
         .take(48)

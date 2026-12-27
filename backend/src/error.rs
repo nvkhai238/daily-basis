@@ -11,7 +11,7 @@ pub enum AppError {
     Database(#[from] sqlx::Error),
     #[error("Lỗi hệ thống")]
     Internal,
-    #[error("Thông tin không hợp lệ")]
+    #[error("{0}")]
     BadRequest(&'static str),
     #[error("Bạn chưa đăng nhập")]
     Unauthorized,

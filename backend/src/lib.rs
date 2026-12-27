@@ -18,6 +18,7 @@ pub fn app(state: AppState) -> Router {
             routes::hub::router()
                 .merge(routes::finance::router())
                 .merge(routes::bank::router())
+                .merge(routes::calendar::router())
                 .merge(routes::lunar::router())
                 .merge(routes::habits::router())
                 .merge(routes::study::router())

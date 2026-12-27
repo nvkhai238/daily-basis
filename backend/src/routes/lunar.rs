@@ -1,4 +1,7 @@
-use crate::{auth::AuthUser, domain::lunar, error::AppError, state::AppState};
+use crate::{
+    auth::AuthUser, domain::lunar, error::AppError, services::schedule::extend_series,
+    state::AppState,
+};
 use axum::{
     extract::{Query, State},
     http::StatusCode,
@@ -38,7 +41,7 @@ fn almanac_json(date: NaiveDate, events: &[Value]) -> Value {
     })
 }
 
-fn event_matches(
+pub(crate) fn event_matches(
     lunar_day: i32,
     lunar_month: i32,
     event_day: i32,
@@ -78,6 +81,9 @@ async fn month(
     let de = grid_end.format("%Y-%m-%d").to_string();
     let events = sqlx::query("SELECT id,title,lunar_day,lunar_month,is_recurring_yearly,note FROM lunar_events WHERE user_id=$1 ORDER BY lunar_month NULLS FIRST,lunar_day,title")
         .bind(user.id).fetch_all(&state.db).await?;
+    extend_series(&state.db, user.id, grid_end).await?;
+    let linked: Vec<(String, String)> = sqlx::query_as("SELECT date,end_date FROM external_events WHERE user_id=$1 AND date <= $3 AND end_date >= $2 UNION ALL SELECT next_due_date,next_due_date FROM recurring_transactions WHERE user_id=$1 AND is_active AND next_due_date BETWEEN $2 AND $3 UNION ALL SELECT target_date,target_date FROM savings_goals WHERE user_id=$1 AND current_amount < target_amount AND target_date BETWEEN $2 AND $3")
+        .bind(user.id).bind(&ds).bind(&de).fetch_all(&state.db).await?;
     let tasks = sqlx::query("SELECT date,COUNT(*)::BIGINT AS count FROM schedule_tasks WHERE user_id=$1 AND date >= $2 AND date <= $3 GROUP BY date")
         .bind(user.id).bind(&ds).bind(&de).fetch_all(&state.db).await?;
     let task_counts = tasks
@@ -102,7 +108,7 @@ async fn month(
         })).collect::<Vec<_>>();
         let day = almanac_json(date, &projected);
         let key = date.format("%Y-%m-%d").to_string();
-        days.push(json!({"info":day,"inMonth":date.month()==month,"scheduleCount":task_counts.get(&key).copied().unwrap_or(0)}));
+        days.push(json!({"info":day,"inMonth":date.month()==month,"scheduleCount":task_counts.get(&key).copied().unwrap_or(0),"linkedCount":linked.iter().filter(|(start, end)| *start <= key && key <= *end).count()}));
         date += Duration::days(1);
     }
     Ok(Json(json!({"year":year,"month":month,"days":days})))

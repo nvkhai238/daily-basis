@@ -3,7 +3,7 @@ use axum::{
     extract::{Path, Query, State},
     http::{header, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
-    routing::{get, patch, post},
+    routing::{delete, get, patch, post},
     Json, Router,
 };
 use chrono::{Datelike, NaiveDate, Timelike, Utc};
@@ -34,6 +34,8 @@ pub fn router() -> Router<AppState> {
             patch(update_savings).delete(delete_savings),
         )
         .route("/savings/{id}/contribute", post(contribute_savings))
+        .route("/transfers", get(list_transfers).post(create_transfer))
+        .route("/transfers/{id}", delete(delete_transfer))
         .route("/export", get(export_csv))
 }
 
@@ -194,6 +196,110 @@ async fn delete_wallet(
     if result.rows_affected() == 0 {
         return Err(AppError::BadRequest("Không tìm thấy ví"));
     }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Transfers live outside `transactions` so they never count as income or spending.
+async fn list_transfers(
+    State(s): State<AppState>,
+    user: AuthUser,
+) -> Result<Json<Value>, AppError> {
+    let rows = sqlx::query("SELECT t.id,t.amount,t.date,t.note,f.name AS from_name,w.name AS to_name FROM wallet_transfers t LEFT JOIN wallets f ON f.id=t.from_wallet_id LEFT JOIN wallets w ON w.id=t.to_wallet_id WHERE t.user_id=$1 ORDER BY t.created_at DESC LIMIT 10")
+        .bind(user.id).fetch_all(&s.db).await?;
+    let transfers = rows.iter().map(|r| Ok(json!({"id":r.try_get::<Uuid,_>("id")?,"amount":r.try_get::<i64,_>("amount")?,"date":r.try_get::<String,_>("date")?,"note":r.try_get::<Option<String>,_>("note")?,"fromName":r.try_get::<Option<String>,_>("from_name")?,"toName":r.try_get::<Option<String>,_>("to_name")?}))).collect::<Result<Vec<Value>, sqlx::Error>>()?;
+    Ok(Json(json!({ "transfers": transfers })))
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TransferInput {
+    from_wallet_id: Uuid,
+    to_wallet_id: Uuid,
+    amount: i64,
+    note: Option<String>,
+}
+/// Moves money between two wallets; `None` stands for a wallet deleted since the transfer.
+async fn move_balance(
+    tx: &mut sqlx::PgConnection,
+    user: Uuid,
+    from: Option<Uuid>,
+    to: Option<Uuid>,
+    amount: i64,
+) -> Result<(), AppError> {
+    // Locking in id order prevents deadlocks between opposite transfers.
+    sqlx::query("SELECT id FROM wallets WHERE user_id=$1 AND id IN ($2,$3) ORDER BY id FOR UPDATE")
+        .bind(user)
+        .bind(from)
+        .bind(to)
+        .fetch_all(&mut *tx)
+        .await?;
+    for (wallet, delta) in [(from, -amount), (to, amount)] {
+        let Some(wallet) = wallet else { continue };
+        let updated =
+            sqlx::query("UPDATE wallets SET balance=balance+$3 WHERE id=$1 AND user_id=$2")
+                .bind(wallet)
+                .bind(user)
+                .bind(delta)
+                .execute(&mut *tx)
+                .await?
+                .rows_affected();
+        if updated == 0 {
+            return Err(AppError::BadRequest("Không tìm thấy ví"));
+        }
+    }
+    Ok(())
+}
+async fn create_transfer(
+    State(s): State<AppState>,
+    user: AuthUser,
+    Json(input): Json<TransferInput>,
+) -> Result<(StatusCode, Json<Value>), AppError> {
+    validate_amount(input.amount)?;
+    if input.from_wallet_id == input.to_wallet_id {
+        return Err(AppError::BadRequest("Hãy chọn hai ví khác nhau"));
+    }
+    let note = input
+        .note
+        .as_deref()
+        .map(str::trim)
+        .filter(|n| !n.is_empty());
+    if note.is_some_and(|n| n.chars().count() > 240) {
+        return Err(AppError::BadRequest("Ghi chú tối đa 240 ký tự"));
+    }
+    let mut tx = s.db.begin().await?;
+    move_balance(
+        &mut tx,
+        user.id,
+        Some(input.from_wallet_id),
+        Some(input.to_wallet_id),
+        input.amount,
+    )
+    .await?;
+    let id: Uuid = sqlx::query_scalar("INSERT INTO wallet_transfers(user_id,from_wallet_id,to_wallet_id,amount,date,note) VALUES($1,$2,$3,$4,$5,$6) RETURNING id")
+        .bind(user.id).bind(input.from_wallet_id).bind(input.to_wallet_id).bind(input.amount)
+        .bind(date_text((Utc::now() + chrono::Duration::hours(7)).date_naive())).bind(note)
+        .fetch_one(&mut *tx).await?;
+    tx.commit().await?;
+    Ok((StatusCode::CREATED, Json(json!({ "id": id }))))
+}
+/// Undoes a transfer by moving the money back.
+async fn delete_transfer(
+    State(s): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, AppError> {
+    let mut tx = s.db.begin().await?;
+    let row = sqlx::query("DELETE FROM wallet_transfers WHERE id=$1 AND user_id=$2 RETURNING from_wallet_id,to_wallet_id,amount")
+        .bind(id).bind(user.id).fetch_optional(&mut *tx).await?
+        .ok_or(AppError::BadRequest("Không tìm thấy lần chuyển tiền"))?;
+    move_balance(
+        &mut tx,
+        user.id,
+        row.try_get("to_wallet_id")?,
+        row.try_get("from_wallet_id")?,
+        row.try_get("amount")?,
+    )
+    .await?;
+    tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -848,7 +954,7 @@ async fn export_csv(
 
 async fn export_json(state: &AppState, user_id: Uuid) -> Result<Response, AppError> {
     let user = sqlx::query_scalar::<_, Value>(
-        "SELECT to_jsonb(u)-'password_hash' AS data FROM users u WHERE id=$1",
+        "SELECT to_jsonb(u)-'password_hash'-'calendar_token_hash' AS data FROM users u WHERE id=$1",
     )
     .bind(user_id)
     .fetch_one(&state.db)
@@ -858,10 +964,12 @@ async fn export_json(state: &AppState, user_id: Uuid) -> Result<Response, AppErr
     for (name, table) in [
         ("wallets", "wallets"),
         ("transactions", "transactions"),
+        ("walletTransfers", "wallet_transfers"),
         ("budgets", "budgets"),
         ("recurringTransactions", "recurring_transactions"),
         ("savingsGoals", "savings_goals"),
         ("scheduleTasks", "schedule_tasks"),
+        ("taskSeries", "task_series"),
         ("lunarEvents", "lunar_events"),
         ("habits", "habits"),
         ("habitLogs", "habit_logs"),

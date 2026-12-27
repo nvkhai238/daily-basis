@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Icon } from "@/components/ui/Icon";
+import { LinkedAgenda } from "@/components/calendar/LinkedAgenda";
 import { api } from "@/lib/api";
 import {
   formatVND,
@@ -334,6 +335,7 @@ export function DailyHub() {
               Thêm
             </Button>
           </div>
+          <LinkedAgenda date={data.date} />
         </Card>
         <Card
           className={`lg:col-span-5 transition-opacity ${focus ? "opacity-40" : ""}`}

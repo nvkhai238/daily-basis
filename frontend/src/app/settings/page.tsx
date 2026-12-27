@@ -7,6 +7,8 @@ import { usePomodoroStore } from "@/stores/usePomodoroStore";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
+import { CalendarLinksPanel } from "@/components/settings/CalendarLinksPanel";
+import { ReminderSettings } from "@/components/settings/ReminderSettings";
 
 type Settings = {
   displayName: string; dailyExpenseLimit: number; monthlyExpenseLimit: number;
@@ -61,6 +63,8 @@ export default function SettingsPage() {
       {error && <p role="alert" className="text-sm text-error">{error}</p>}{notice && <p role="status" className="text-sm text-success">{notice}</p>}
       <div className="flex justify-end"><Button type="submit" disabled={saving || loading}>{saving ? "Đang lưu…" : "Lưu cài đặt"}</Button></div>
     </form>
+    <ReminderSettings className={cardClass} />
+    <CalendarLinksPanel className={cardClass} />
     <section className={cardClass}><div className="mb-5 flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-2xl bg-primary/10 text-primary"><Icon name="database" /></span><div><h2 className="font-semibold">Dữ liệu của bạn</h2><p className="text-sm text-on-surface-variant">Tải xuống bản sao cá nhân hoặc giao dịch theo tháng.</p></div></div><div className="flex flex-wrap gap-3"><a href="/api/export?format=json" download className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-on-primary"><Icon name="download" /> Tải bản sao JSON</a><a href={`/api/export?format=csv&month=${new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" }).slice(0, 7)}`} download className="inline-flex min-h-11 items-center gap-2 rounded-full bg-surface-low px-5 text-sm font-medium hover:bg-surface-variant"><Icon name="table_view" /> Xuất CSV tháng này</a></div><p className="mt-3 text-xs text-on-surface-variant">Bản JSON gồm hồ sơ và toàn bộ dữ liệu trong tài khoản. Bản CSV chỉ gồm giao dịch tháng đang chọn.</p></section>
   </div>;
 }

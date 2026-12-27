@@ -1,10 +1,13 @@
-use crate::{auth::AuthUser, domain::lunar, error::AppError, state::AppState};
+use crate::{
+    auth::AuthUser, domain::lunar, error::AppError, services::schedule::extend_series,
+    state::AppState,
+};
 use axum::{
     extract::{Path, Query, State},
     routing::{get, patch, post},
     Json, Router,
 };
-use chrono::{NaiveDate, Utc};
+use chrono::{NaiveDate, NaiveTime, Utc};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::Row;
@@ -45,6 +48,7 @@ async fn today(
 ) -> Result<Json<Value>, AppError> {
     let d = requested_date(q.date)?;
     let ds = date_str(d);
+    extend_series(&s.db, user.id, d).await?;
     let u=sqlx::query("SELECT id,email,display_name,avatar_initial,daily_expense_limit,daily_pomodoro_target FROM users WHERE id=$1").bind(user.id).fetch_one(&s.db).await?;
     let task_rows=sqlx::query("SELECT id,date,start_time,end_time,title,category,priority,status,recurrence,sort_order FROM schedule_tasks WHERE user_id=$1 AND date=$2 ORDER BY start_time,sort_order").bind(user.id).bind(&ds).fetch_all(&s.db).await?;
     let habit_rows=sqlx::query("SELECT h.id,h.name,h.icon,h.target_days_per_week,EXISTS(SELECT 1 FROM habit_logs l WHERE l.habit_id=h.id AND l.user_id=$1 AND l.date=$2 AND l.completed) completed FROM habits h WHERE h.user_id=$1 AND NOT h.is_archived ORDER BY h.created_at").bind(user.id).bind(&ds).fetch_all(&s.db).await?;
@@ -113,7 +117,9 @@ async fn tasks(
     Query(q): Query<DateQuery>,
 ) -> Result<Json<Value>, AppError> {
     let has_date = q.date.is_some();
-    let d = date_str(requested_date(q.date)?);
+    let d = requested_date(q.date)?;
+    extend_series(&s.db, u.id, d).await?;
+    let d = date_str(d);
     let rows=sqlx::query("SELECT id,date,start_time,end_time,title,category,priority,status,recurrence,sort_order FROM schedule_tasks WHERE user_id=$1 AND ($2::bool=false OR date=$3) ORDER BY date,start_time").bind(u.id).bind(has_date).bind(d).fetch_all(&s.db).await?;
     Ok(Json(
         json!({"tasks":rows.iter().map(|r|json!({"id":r.try_get::<Uuid,_>("id").unwrap(),"date":r.try_get::<String,_>("date").unwrap(),"startTime":r.try_get::<String,_>("start_time").unwrap(),"endTime":r.try_get::<Option<String>,_>("end_time").unwrap(),"title":r.try_get::<String,_>("title").unwrap(),"category":r.try_get::<String,_>("category").unwrap(),"priority":r.try_get::<String,_>("priority").unwrap(),"status":r.try_get::<String,_>("status").unwrap(),"recurrence":r.try_get::<String,_>("recurrence").unwrap(),"sortOrder":r.try_get::<i32,_>("sort_order").unwrap()})).collect::<Vec<_>>()}),
@@ -128,7 +134,26 @@ async fn create_task(
     if i.title.trim().is_empty() {
         return Err(AppError::BadRequest("Tên công việc không được để trống"));
     }
-    let id:Uuid=sqlx::query_scalar("INSERT INTO schedule_tasks(user_id,date,start_time,end_time,title,category,priority,status,recurrence,sort_order) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id").bind(u.id).bind(d).bind(i.start_time).bind(i.end_time).bind(i.title.trim()).bind(i.category.unwrap_or("Học tập".into())).bind(i.priority.unwrap_or("medium".into())).bind(i.status.unwrap_or("todo".into())).bind(i.recurrence.unwrap_or("none".into())).bind(i.sort_order.unwrap_or(0)).fetch_one(&s.db).await?;
+    let valid_time =
+        |time: &str| time.len() == 5 && NaiveTime::parse_from_str(time, "%H:%M").is_ok();
+    if !valid_time(&i.start_time) || !i.end_time.as_deref().is_none_or(valid_time) {
+        return Err(AppError::BadRequest("Giờ phải có định dạng HH:mm"));
+    }
+    let recurrence = i.recurrence.unwrap_or("none".into());
+    if !["none", "daily", "weekly", "monthly"].contains(&recurrence.as_str()) {
+        return Err(AppError::BadRequest("Kiểu lặp lại không hợp lệ"));
+    }
+    let category = i.category.unwrap_or("Học tập".into());
+    let priority = i.priority.unwrap_or("medium".into());
+    let mut tx = s.db.begin().await?;
+    let series: Option<Uuid> = if recurrence == "none" {
+        None
+    } else {
+        Some(sqlx::query_scalar("INSERT INTO task_series(user_id,recurrence,start_date,start_time,end_time,title,category,priority,generated_until) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$3) RETURNING id")
+            .bind(u.id).bind(&recurrence).bind(&d).bind(&i.start_time).bind(&i.end_time).bind(i.title.trim()).bind(&category).bind(&priority).fetch_one(&mut *tx).await?)
+    };
+    let id:Uuid=sqlx::query_scalar("INSERT INTO schedule_tasks(user_id,date,start_time,end_time,title,category,priority,status,recurrence,sort_order,series_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id").bind(u.id).bind(d).bind(i.start_time).bind(i.end_time).bind(i.title.trim()).bind(category).bind(priority).bind(i.status.unwrap_or("todo".into())).bind(recurrence).bind(i.sort_order.unwrap_or(0)).bind(series).fetch_one(&mut *tx).await?;
+    tx.commit().await?;
     Ok((axum::http::StatusCode::CREATED, Json(json!({"id":id}))))
 }
 #[derive(Deserialize)]
@@ -154,11 +179,36 @@ async fn update_task(
     }
     Ok(Json(json!({"updated":true})))
 }
+#[derive(Deserialize)]
+struct DeleteTaskQuery {
+    scope: Option<String>,
+}
 async fn delete_task(
     State(s): State<AppState>,
     u: AuthUser,
     Path(id): Path<Uuid>,
+    Query(q): Query<DeleteTaskQuery>,
 ) -> Result<axum::http::StatusCode, AppError> {
+    // "future" ends the series from this day on; finished tasks stay in the history.
+    if q.scope.as_deref() == Some("future") {
+        let mut tx = s.db.begin().await?;
+        let row = sqlx::query("SELECT s.id,t.date FROM schedule_tasks t JOIN task_series s ON s.id=t.series_id WHERE t.user_id=$1 AND t.id=$2 FOR UPDATE OF s")
+            .bind(u.id).bind(id).fetch_optional(&mut *tx).await?
+            .ok_or(AppError::BadRequest("Công việc này không lặp lại"))?;
+        let series: Uuid = row.try_get("id")?;
+        sqlx::query("DELETE FROM schedule_tasks WHERE user_id=$1 AND series_id=$2 AND date >= $3 AND (status='todo' OR id=$4)")
+            .bind(u.id).bind(series).bind(row.try_get::<String, _>("date")?).bind(id).execute(&mut *tx).await?;
+        sqlx::query("UPDATE schedule_tasks SET recurrence='none' WHERE series_id=$1")
+            .bind(series)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("DELETE FROM task_series WHERE id=$1")
+            .bind(series)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        return Ok(axum::http::StatusCode::NO_CONTENT);
+    }
     sqlx::query("DELETE FROM schedule_tasks WHERE user_id=$1 AND id=$2")
         .bind(u.id)
         .bind(id)
